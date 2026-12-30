@@ -16,4 +16,4 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/web/dist ./web/dist
 COPY --from=builder /app/data ./data
 EXPOSE 8080
-CMD ["node", "dist/server/index.js"]
+CMD ["node", "dist/src/server/index.js"]
