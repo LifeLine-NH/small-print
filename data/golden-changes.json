@@ -1,0 +1,54 @@
+[
+  {
+    "id": "golden-spotify-voice-ai",
+    "serviceId": "spotify",
+    "serviceName": "Spotify",
+    "docType": "privacy",
+    "sourceUrl": "https://www.spotify.com/us/legal/privacy-policy/",
+    "previousDate": "2026-06-01",
+    "effectiveDate": "2026-10-14",
+    "expectedGrade": "worse",
+    "expectedTopics": ["ai_training", "data_sharing"],
+    "previousText": "# Spotify Privacy Policy\nEffective Date: 2026-06-01\n## 1. Voice Data and Audio Controls\nWhen you use voice commands, Spotify processes your voice inputs solely to execute your playback request and deletes audio clips immediately after transcription.\n## 2. Data Sharing\nWe do not sell your personal information to third-party data brokers.",
+    "currentText": "# Spotify Privacy Policy\nEffective Date: 2026-10-14\n## 1. Voice Data and Audio Controls\nWhen you use voice commands, Spotify retains voice recordings and may use your voice data to train our generative AI models and share derived datasets with commercial partners. You may opt out within 30 days at https://www.spotify.com/account/privacy or by emailing privacy@spotify.com.\n## 2. Data Sharing\nWe do not sell your personal information to third-party data brokers."
+  },
+  {
+    "id": "golden-dropbox-refund-arbitration",
+    "serviceId": "dropbox",
+    "serviceName": "Dropbox",
+    "docType": "terms",
+    "sourceUrl": "https://www.dropbox.com/terms",
+    "previousDate": "2026-07-15",
+    "effectiveDate": "2026-11-02",
+    "expectedGrade": "worse",
+    "expectedTopics": ["refunds", "arbitration"],
+    "previousText": "# Dropbox Terms of Service\nEffective Date: 2026-07-15\n## 1. Refunds and Subscriptions\nPaid subscriptions renew automatically unless canceled. Annual plans may be refunded within 14 days of initial purchase.\n## 2. Dispute Resolution\nYou may resolve disputes in small claims court.",
+    "currentText": "# Dropbox Terms of Service\nEffective Date: 2026-11-02\n## 1. Refunds and Subscriptions\nPaid subscriptions renew automatically unless canceled. All payments are non-refundable except where required by law.\n## 2. Dispute Resolution\nAll disputes will be resolved exclusively through binding arbitration and you waive all class action rights. You may opt out of arbitration within 30 days by emailing arbitration-opt-out@dropbox.com."
+  },
+  {
+    "id": "golden-notion-deletion-improvement",
+    "serviceId": "notion",
+    "serviceName": "Notion",
+    "docType": "terms",
+    "sourceUrl": "https://www.notion.so/Terms-and-Privacy-28ffdd083dc3473e9c2da6ec011b58ac",
+    "previousDate": "2026-08-20",
+    "effectiveDate": "2026-11-18",
+    "expectedGrade": "better",
+    "expectedTopics": ["account_deletion", "ai_training"],
+    "previousText": "# Notion Terms of Service\nEffective Date: 2026-08-20\n## 1. Customer Data and AI Features\nNotion may use Customer Data to train our AI models unless disabled.\n## 2. Account Deletion\nDeleted content may be retained after account deletion for up to 2 years in backups.",
+    "currentText": "# Notion Terms of Service\nEffective Date: 2026-11-18\n## 1. Customer Data and AI Features\nNotion does not use Customer Data to train foundation AI models without explicit opt-in.\n## 2. Account Deletion\nDeleted content is purged from active systems within 14 days."
+  },
+  {
+    "id": "golden-github-wording-only",
+    "serviceId": "github",
+    "serviceName": "GitHub",
+    "docType": "terms",
+    "sourceUrl": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
+    "previousDate": "2026-08-01",
+    "effectiveDate": "2026-11-29",
+    "expectedGrade": "wording_only",
+    "expectedTopics": [],
+    "previousText": "# GitHub Terms of Service\nEffective Date: 2026-08-01\n## 1. Welcome\nThank you for using GitHub.",
+    "currentText": "# GitHub Terms of Service\nEffective Date: 2026-11-29\n## 1. Welcome\nThanks for using GitHub!"
+  }
+]
