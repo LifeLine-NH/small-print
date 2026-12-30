@@ -21,7 +21,7 @@ export interface FetchPolicyResult {
   reason?: string;
 }
 
-const USER_AGENT = "SmallPrintAgent/0.1 (+https://github.com/therealjhay/small-print; Fly.io Hack-mas)";
+const USER_AGENT = "SmallPrintAgent/0.1 (+https://github.com/LifeLine-NH/small-print; Fly.io Hack-mas)";
 
 function looksLikeBotChallenge(status: number, body: string): boolean {
   if (status === 403 || status === 429 || status === 503) return true;
