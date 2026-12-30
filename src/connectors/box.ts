@@ -309,7 +309,7 @@ export class BoxConnectorStore implements EvidenceStore {
     form.append("file", new Blob([new Uint8Array(bytes)]), filename);
 
     // Upload via Fly Sprites Box Connector (Connector handles OAuth/Bearer token)
-    const uploadRes = await this.fetchImpl(`${this.connectorBaseUrl}/api/2.0/files/content`, {
+    const uploadRes = await this.fetchImpl(`${this.connectorBaseUrl}/upload/files/content`, {
       method: "POST",
       body: form
     });
@@ -324,7 +324,7 @@ export class BoxConnectorStore implements EvidenceStore {
         const vForm = new FormData();
         vForm.append("attributes", JSON.stringify({ name: filename }));
         vForm.append("file", new Blob([new Uint8Array(bytes)]), filename);
-        await this.fetchImpl(`${this.connectorBaseUrl}/api/2.0/files/${fileId}/content`, {
+        await this.fetchImpl(`${this.connectorBaseUrl}/upload/files/${fileId}/content`, {
           method: "POST",
           body: vForm
         });

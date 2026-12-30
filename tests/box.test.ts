@@ -94,7 +94,7 @@ describe("Phase 4: Box connector evidence locker and local fake store", () => {
       sha256: sha256Hex(text)
     });
 
-    expect(calls.some((c) => c.url.startsWith("http://box.connector.internal/api/2.0/files/content"))).toBe(true);
+    expect(calls.some((c) => c.url.startsWith("http://box.connector.internal/upload/files/content"))).toBe(true);
     expect(calls.every((c) => !c.hasAuthHeader)).toBe(true);
   });
 });
