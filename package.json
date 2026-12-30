@@ -1,0 +1,42 @@
+{
+  "name": "small-print",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal Fly.io Sprite agent that watches Terms of Service & Privacy Policies, stores signed evidence in Box, flags your red lines, and drafts opt-out letters.",
+  "scripts": {
+    "dev": "tsx watch src/server/index.ts",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build:server": "tsc -p tsconfig.json",
+    "build:web": "vite build --config web/vite.config.ts",
+    "build": "pnpm build:server && pnpm build:web",
+    "start": "node dist/server/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "nightly": "tsx scripts/nightly.ts",
+    "replay:6m": "tsx scripts/replay-6m.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "cheerio": "^1.0.0",
+    "diff": "^7.0.0",
+    "hono": "^4.6.14"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/diff": "^7.0.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tailwindcss": "^4.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  }
+}
