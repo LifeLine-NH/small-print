@@ -49,7 +49,7 @@ export function createApp(deps: AppDependencies): Hono {
       changesCount: changes.length,
       worseCount: changes.filter((ch) => ch.grade.grade === "worse").length,
       betterCount: changes.filter((ch) => ch.grade.grade === "better").length,
-      wordingCount: changes.filter((ch) => ch.grade.grade === "wording_only").length,
+      needsReviewCount: changes.filter((ch) => ch.grade.grade === "needs_review").length,
       optOutLettersCount: changes.filter((ch) => Boolean(ch.optOut?.available)).length,
       redLines,
       latestDigest: digest,

@@ -1,14 +1,15 @@
-import { TOPIC_RULES } from "./topics.js";
+import { matchesUnnegated, TOPIC_RULES } from "./topics.js";
 import type { ChangeGrade, DiffResult, GradeResult, PolicyTopic, RedLinesConfig } from "./types.js";
 
 /**
  * Deterministic policy change grader. Never invokes an LLM.
- * Evaluates added vs removed lines across fixed topics + optional personal red-lines.
+ * Grades WORSE or BETTER only when a clear directional rule matches (with negation awareness).
+ * Otherwise grades NEEDS REVIEW so ambiguous or unrelated edits are never misclassified.
  */
 export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): GradeResult {
   if (!diff.hasChanges) {
     return {
-      grade: "wording_only",
+      grade: "needs_review",
       score: 0,
       topics: [],
       reasons: ["No textual differences detected."],
@@ -32,8 +33,9 @@ export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): Gr
     if (!activeTopics.has(rule.topic)) continue;
     if (ignored.has(rule.topic)) continue;
 
-    const addedWorse = rule.worseSignals.some((p) => p.test(addedText));
-    const removedWorse = rule.worseSignals.some((p) => p.test(removedText));
+    // Negation-aware matching: "we do not train" will NOT trigger worseSignals
+    const addedWorse = rule.worseSignals.some((p) => matchesUnnegated(addedText, p));
+    const removedWorse = rule.worseSignals.some((p) => matchesUnnegated(removedText, p));
     const addedBetter = rule.betterSignals.some((p) => p.test(addedText));
     const removedBetter = rule.betterSignals.some((p) => p.test(removedText));
 
@@ -47,30 +49,29 @@ export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): Gr
     }
     if (addedBetter && !removedBetter && !addedWorse) {
       score += 2;
-      reasons.push(`${rule.label}: added stronger user protection or clearer opt-in.`);
+      reasons.push(`${rule.label}: added stronger user protection or explicit opt-in.`);
     }
     if (removedWorse && !addedWorse) {
       score += 2;
       reasons.push(`${rule.label}: removed a restrictive clause.`);
     }
 
-    // Personal red-line escalation
-    if (critical.has(rule.topic) && (addedWorse || removedBetter || score < 0)) {
+    if (critical.has(rule.topic) && (addedWorse || removedBetter)) {
       redLineMatches.push(`CRITICAL topic matched: ${rule.label}`);
     }
   }
 
-  // Custom keyword red-lines from Box my-red-lines.md
+  // Custom keyword red-lines from Box my-red-lines.md (only when added text is not negated)
   if (redLines && redLines.customKeywords.length > 0) {
-    const lowerAdded = addedText.toLowerCase();
     for (const kw of redLines.customKeywords) {
-      if (kw && lowerAdded.includes(kw.toLowerCase())) {
+      if (!kw) continue;
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      if (matchesUnnegated(addedText, new RegExp(escaped, "i"))) {
         redLineMatches.push(`Keyword matched: "${kw}"`);
       }
     }
   }
 
-  // Check if effective-date-only or minor wording edits happened
   const nonDateAdded = diff.hunks
     .flatMap((h) => h.added)
     .filter((l) => !/^effective\s+date\s*:/i.test(l) && !/^last\s+updated\s*:/i.test(l));
@@ -79,7 +80,7 @@ export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): Gr
     .filter((l) => !/^effective\s+date\s*:/i.test(l) && !/^last\s+updated\s*:/i.test(l));
 
   const redLineTriggered = redLineMatches.length > 0;
-  let grade: ChangeGrade = "wording_only";
+  let grade: ChangeGrade = "needs_review";
 
   if (redLineTriggered && score <= 0) {
     grade = "worse";
@@ -90,8 +91,8 @@ export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): Gr
   } else if (score > 0) {
     grade = "better";
   } else {
-    grade = "wording_only";
-    reasons.push("Formatting, date, or non-material wording change.");
+    grade = "needs_review";
+    reasons.push("No clear WORSE or BETTER rule matched the changed lines; marked NEEDS REVIEW.");
   }
 
   return {

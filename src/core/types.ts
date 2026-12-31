@@ -9,7 +9,7 @@ export type PolicyTopic =
   | "account_deletion"
   | "price";
 
-export type ChangeGrade = "worse" | "better" | "wording_only";
+export type ChangeGrade = "worse" | "better" | "needs_review";
 
 export type SourceType = "live" | "ota_fallback" | "ota_replay" | "fixture";
 
@@ -152,7 +152,7 @@ export interface DigestRecord {
   markdown: string;
   worseCount: number;
   betterCount: number;
-  wordingCount: number;
+  needsReviewCount: number;
   boxPath?: string;
   audioBoxPath?: string;
 }

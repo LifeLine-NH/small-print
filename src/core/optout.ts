@@ -2,7 +2,9 @@ import type { OptOutAction, PolicyDocType } from "./types.js";
 
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const URL_REGEX = /https?:\/\/[^\s)>"',]+/g;
-const WINDOW_DAYS_REGEX = /within\s+(\d{1,3})\s+days/i;
+// Only match a deadline window when directly tied to opting out in the quoted changed text
+const OPTOUT_WINDOW_DAYS_REGEX =
+  /(?:opt[- ]?out|withdraw\s+consent|object\s+to)[^.]{0,80}?within\s+(\d{1,3})\s+days|within\s+(\d{1,3})\s+days[^.]{0,80}?(?:opt[- ]?out|withdraw\s+consent)/i;
 
 function addDaysIso(isoDate: string, days: number): string | undefined {
   const base = new Date(`${isoDate}T00:00:00Z`);
@@ -19,67 +21,71 @@ export interface BuildOptOutInput {
   sourceUrl: string;
   evidenceSha256: string;
   quotedClause: string;
-  fullText: string;
+  fullText?: string; // Ignored for opt-out availability: only quoted changed text counts
   userName?: string;
 }
 
 /**
- * Deterministically detects opt-out channels (emails, URLs, 30-day windows)
- * and drafts a ready-to-send opt-out letter saved to Box `/SmallPrint/Action-Required/`.
+ * Deterministically detects opt-out channels (emails, URLs, opt-out deadlines)
+ * STRICTLY from the quoted changed text. Never invents opt-out buttons or deadlines
+ * unless the quoted changed text explicitly states them.
  */
 export function buildOptOutAction(input: BuildOptOutInput): OptOutAction {
-  const combined = `${input.quotedClause}\n${input.fullText}`;
-  const rawEmails = Array.from(new Set(combined.match(EMAIL_REGEX) ?? []));
-  const rawUrls = Array.from(
-    new Set(
-      (combined.match(URL_REGEX) ?? []).map((u) => u.replace(/[.,;]+$/, ""))
-    )
-  ).filter((u) => /opt[-_]?out|privacy|arbitration|account|settings|legal/i.test(u));
+  const quoted = input.quotedClause.trim();
+  const hasOptOutLanguage = /\bopt[- ]?out\b|\bwithdraw\s+consent\b|\bobject\s+to\b/i.test(quoted);
 
-  const windowMatch = combined.match(WINDOW_DAYS_REGEX);
-  const windowDays = windowMatch ? Number.parseInt(windowMatch[1], 10) : undefined;
+  const rawEmails = hasOptOutLanguage ? Array.from(new Set(quoted.match(EMAIL_REGEX) ?? [])) : [];
+  const rawUrls = hasOptOutLanguage
+    ? Array.from(new Set((quoted.match(URL_REGEX) ?? []).map((u) => u.replace(/[.,;]+$/, "")))).filter((u) =>
+        /opt[-_]?out|privacy|arbitration|account|settings|legal/i.test(u)
+      )
+    : [];
+
+  const windowMatch = hasOptOutLanguage ? quoted.match(OPTOUT_WINDOW_DAYS_REGEX) : null;
+  const daysStr = windowMatch?.[1] ?? windowMatch?.[2];
+  const windowDays = daysStr ? Number.parseInt(daysStr, 10) : undefined;
   const deadlineDate = windowDays ? addDaysIso(input.effectiveDate, windowDays) : undefined;
 
-  const hasOptOutLanguage = /\bopt[- ]?out\b|\bwithdraw\s+consent\b|\bobject\s+to\b/i.test(combined);
-  const available = hasOptOutLanguage || rawEmails.length > 0 || rawUrls.length > 0;
+  // Opt-out button is ONLY available if the quoted changed text states an opt-out
+  const available = hasOptOutLanguage && (rawEmails.length > 0 || rawUrls.length > 0 || Boolean(windowDays));
 
   const recipient = rawEmails[0] ?? `${input.serviceName} Privacy / Legal Team`;
   const signer = input.userName ?? "[Your Full Name]";
   const docLabel = input.docType === "terms" ? "Terms of Service" : "Privacy Policy";
 
-  const letterMarkdown = [
-    `# Opt-Out Notice — ${input.serviceName} (${docLabel})`,
-    "",
-    `> **Not legal advice.** Review and send this notice yourself using the official channel listed below.`,
-    "",
-    `- **To:** ${recipient}`,
-    ...(rawUrls.length > 0 ? [`- **Official Opt-Out Link:** ${rawUrls[0]}`] : []),
-    `- **Policy Effective Date:** ${input.effectiveDate}`,
-    ...(deadlineDate
-      ? [`- **Detected Opt-Out Deadline:** **${deadlineDate}** (${windowDays}-day window)`]
-      : []),
-    `- **Source URL:** ${input.sourceUrl}`,
-    `- **Box Evidence SHA-256:** \`${input.evidenceSha256}\``,
-    "",
-    "---",
-    "",
-    `**Subject:** Formal Notice of Opt-Out — ${input.serviceName} ${docLabel} (${input.effectiveDate})`,
-    "",
-    `Dear ${input.serviceName} Legal & Privacy Team,`,
-    "",
-    `I am writing to formally exercise my right to opt out of the updated provisions in the ${input.serviceName} ${docLabel} effective ${input.effectiveDate}, specifically the clause reading:`,
-    "",
-    `> "${input.quotedClause}"`,
-    "",
-    `Please confirm in writing that my account is opted out of binding arbitration, AI training on my personal content/voice data, and non-essential third-party data sharing as applicable under these updated terms.`,
-    "",
-    `Account Identifier: [Your Account Email / Username]`,
-    `Date: ${new Date().toISOString().slice(0, 10)}`,
-    `Evidence Digest (SHA-256): ${input.evidenceSha256}`,
-    "",
-    `Sincerely,`,
-    `${signer}`
-  ].join("\n");
+  const letterMarkdown = available
+    ? [
+        `# Opt-Out Notice — ${input.serviceName} (${docLabel})`,
+        "",
+        `> **Not legal advice.** Review and send this notice yourself using the official channel stated in the quoted clause below.`,
+        "",
+        `- **To:** ${recipient}`,
+        ...(rawUrls.length > 0 ? [`- **Official Opt-Out Link:** ${rawUrls[0]}`] : []),
+        `- **Policy Version Date:** ${input.effectiveDate}`,
+        ...(deadlineDate
+          ? [`- **Stated Opt-Out Deadline:** **${deadlineDate}** (${windowDays}-day window)`]
+          : []),
+        `- **Source URL:** ${input.sourceUrl}`,
+        `- **Stored File SHA-256:** \`${input.evidenceSha256}\``,
+        "",
+        "---",
+        "",
+        `**Subject:** Notice of Opt-Out — ${input.serviceName} ${docLabel} (${input.effectiveDate})`,
+        "",
+        `Dear ${input.serviceName} Legal & Privacy Team,`,
+        "",
+        `I am writing to exercise my opt-out option stated in the ${input.serviceName} ${docLabel} (${input.effectiveDate}), specifically regarding:`,
+        "",
+        `> "${quoted}"`,
+        "",
+        `Account Identifier: [Your Account Email / Username]`,
+        `Date: ${new Date().toISOString().slice(0, 10)}`,
+        `File SHA-256: ${input.evidenceSha256}`,
+        "",
+        `Sincerely,`,
+        `${signer}`
+      ].join("\n")
+    : "";
 
   return {
     available,

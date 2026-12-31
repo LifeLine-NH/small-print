@@ -8,6 +8,26 @@ export interface TopicRule {
   betterSignals: RegExp[];
 }
 
+const NEGATION_PREFIX_REGEX =
+  /\b(?:do\s+not|does\s+not|don't|doesn't|will\s+not|won't|never|no\s+longer|not\s+permitted\s+to|prohibited\s+from|without)\b[^.]{0,40}$/i;
+
+/**
+ * Checks whether a regex match inside a line is preceded by an explicit negation
+ * (e.g. "we do not train AI models" vs "we train AI models").
+ */
+export function matchesUnnegated(text: string, pattern: RegExp): boolean {
+  const lines = text.split("\n");
+  for (const line of lines) {
+    const match = pattern.exec(line);
+    if (!match) continue;
+    const before = line.slice(0, match.index);
+    if (!NEGATION_PREFIX_REGEX.test(before)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export const TOPIC_RULES: TopicRule[] = [
   {
     topic: "ai_training",
@@ -22,15 +42,15 @@ export const TOPIC_RULES: TopicRule[] = [
     ],
     worseSignals: [
       /\bgrant\b.*\blicense\b.*\btrain/i,
-      /\buse\s+your\s+(?:files?|content|data|voice|recordings?|designs?)\s+(?:to\s+)?train/i,
+      /\buse\s+(?:your\s+)?(?:files?|content|data|voice|recordings?|designs?)\s+(?:to\s+)?train/i,
+      /\btrain\s+(?:our\s+|third-party\s+|public\s+|foundation\s+|generative\s+)?(?:ai|models?)/i,
       /\bretain(?:s|ed|ing)?\s+voice\s+(?:data|clips?|recordings?)/i,
       /\bmay\s+use\b.*\b(?:train|improve)\s+(?:our\s+)?(?:ai|machine\s+learning|models?)/i,
       /\bperpetual,\s+irrevocable,\s+royalty-free\b/i
     ],
     betterSignals: [
-      /\bdo(?:es)?\s+not\s+use\b.*\btrain/i,
-      /\bwill\s+not\s+use\b.*\btrain/i,
-      /\bnever\s+use\b.*\btrain/i,
+      /\b(?:do|does|will)\s+not\s+(?:use\b[^.]*\b)?train/i,
+      /\bnever\s+(?:use\b[^.]*\b)?train/i,
       /\bexplicit\s+opt-in\b/i,
       /\bdeletes?\s+audio\s+clips?\s+immediately\b/i
     ]
@@ -52,8 +72,8 @@ export const TOPIC_RULES: TopicRule[] = [
       /\bdisclose\b.*\bmarketing\s+partners?\b/i
     ],
     betterSignals: [
-      /\bdo(?:es)?\s+not\s+sell\b.*\bpersonal\s+information\b/i,
-      /\bwill\s+not\s+share\b.*\bthird[- ]part/i,
+      /\b(?:do|does|will)\s+not\s+sell\b.*\bpersonal\s+information\b/i,
+      /\b(?:do|does|will)\s+not\s+share\b.*\bthird[- ]part/i,
       /\bno\s+longer\s+share\b/i
     ]
   },

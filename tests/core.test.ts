@@ -56,4 +56,33 @@ describe("Phase 1: deterministic core engine", () => {
       }
     }
   });
+
+  it("handles negation accurately ('we train' vs 'we do not train')", () => {
+    const trainDiff = computePolicyDiff(
+      "Your files are stored securely.",
+      "We train AI models using your files."
+    );
+    const trainGrade = gradePolicyDiff(trainDiff);
+    expect(trainGrade.grade).toBe("worse");
+    expect(trainGrade.topics).toContain("ai_training");
+
+    const noTrainDiff = computePolicyDiff(
+      "Your files are stored securely.",
+      "We do not use your files to train AI models."
+    );
+    const noTrainGrade = gradePolicyDiff(noTrainDiff);
+    expect(noTrainGrade.grade).toBe("better");
+    expect(noTrainGrade.grade).not.toBe("worse");
+    expect(noTrainGrade.topics).toContain("ai_training");
+  });
+
+  it("grades unrelated edits as NEEDS REVIEW with no false topic tags", () => {
+    const unrelated = computePolicyDiff(
+      "Our office is located at 100 Main Street, Suite 200.",
+      "Our office is located at 250 Market Street, Suite 400."
+    );
+    const graded = gradePolicyDiff(unrelated);
+    expect(graded.grade).toBe("needs_review");
+    expect(graded.topics).toEqual([]);
+  });
 });

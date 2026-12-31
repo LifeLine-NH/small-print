@@ -46,7 +46,7 @@
     "sourceUrl": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service",
     "previousDate": "2026-08-01",
     "effectiveDate": "2026-11-29",
-    "expectedGrade": "wording_only",
+    "expectedGrade": "needs_review",
     "expectedTopics": [],
     "previousText": "# GitHub Terms of Service\nEffective Date: 2026-08-01\n## 1. Welcome\nThank you for using GitHub.",
     "currentText": "# GitHub Terms of Service\nEffective Date: 2026-11-29\n## 1. Welcome\nThanks for using GitHub!"

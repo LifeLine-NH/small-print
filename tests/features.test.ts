@@ -51,6 +51,21 @@ describe("Phase 2: red-lines, opt-out radar, and adversarial injection canary", 
     expect(optOut.detectedUrls).toContain("https://www.dropbox.com/arbitration-opt-out");
     expect(optOut.letterMarkdown).toContain(sha);
     expect(optOut.letterMarkdown).toContain("Not legal advice");
+
+    // Must NOT show opt-out or deadline when quoted text does not state an opt-out
+    const noOptOut = buildOptOutAction({
+      serviceId: "example",
+      serviceName: "Example",
+      docType: "privacy",
+      effectiveDate: "2026-11-02",
+      sourceUrl: "https://example.com/privacy",
+      evidenceSha256: sha,
+      quotedClause: "We retain server access logs for 30 days for security diagnostics.",
+      fullText: "Elsewhere in the doc: you may opt out within 30 days at privacy@example.com."
+    });
+    expect(noOptOut.available).toBe(false);
+    expect(noOptOut.deadlineDate).toBeUndefined();
+    expect(noOptOut.letterMarkdown).toBe("");
   });
 
   it("catches hidden prompt injection in adversarial-inject.html while still grading the real clause worse", () => {

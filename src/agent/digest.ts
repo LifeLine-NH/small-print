@@ -13,15 +13,15 @@ export function buildWeeklyDigest(changes: ChangeRecord[], date: Date = new Date
   const weekId = getIsoWeekId(date);
   const worse = changes.filter((c) => c.grade.grade === "worse");
   const better = changes.filter((c) => c.grade.grade === "better");
-  const wording = changes.filter((c) => c.grade.grade === "wording_only");
+  const needsReview = changes.filter((c) => c.grade.grade === "needs_review");
 
   const lines: string[] = [
     `# Small Print Weekly Digest — ${weekId}`,
     "",
     `Generated: ${date.toISOString()}`,
-    `Summary: **${worse.length} worse for you** · **${better.length} better** · **${wording.length} wording only**`,
+    `Summary: **${worse.length} worse for you** · **${better.length} better** · **${needsReview.length} needs review**`,
     "",
-    "> **Not legal advice.** Every alert below links to the exact source and SHA-256 verified Box evidence.",
+    "> **Not legal advice.** Every item below links to the exact commit/source and stored Box copy.",
     ""
   ];
 
@@ -49,16 +49,16 @@ export function buildWeeklyDigest(changes: ChangeRecord[], date: Date = new Date
     lines.push("");
   }
 
-  if (wording.length > 0) {
-    lines.push("## Wording Only (No Action Needed)", "");
-    for (const c of wording) {
-      lines.push(`- **${c.serviceName} (${c.docType}, ${c.effectiveDate}):** Minor wording or date update.`);
+  if (needsReview.length > 0) {
+    lines.push("## Needs Review", "");
+    for (const c of needsReview) {
+      lines.push(`- **${c.serviceName} (${c.docType}, ${c.effectiveDate}):** ${c.explanation}`);
     }
     lines.push("");
   }
 
   if (changes.length === 0) {
-    lines.push("All watched services stayed clean with no policy changes detected this week.");
+    lines.push("No policy changes recorded in this digest.");
   }
 
   return {
@@ -67,7 +67,7 @@ export function buildWeeklyDigest(changes: ChangeRecord[], date: Date = new Date
     markdown: lines.join("\n"),
     worseCount: worse.length,
     betterCount: better.length,
-    wordingCount: wording.length
+    needsReviewCount: needsReview.length
   };
 }
 

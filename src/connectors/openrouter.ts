@@ -45,7 +45,7 @@ function buildDeterministicExplanation(input: ExplainChangeInput): string {
   if (input.grade.grade === "better") {
     return `${input.serviceName} improved its ${docLabel} (${topicText}). ${primaryReason} ${DISCLAIMER}`;
   }
-  return `${input.serviceName} made a minor wording or date update to its ${docLabel} with no detected loss of rights. ${DISCLAIMER}`;
+  return `${input.serviceName} updated its ${docLabel} (${topicText}). Marked NEEDS REVIEW because no clear WORSE or BETTER rule matched the changed lines. ${DISCLAIMER}`;
 }
 
 /**
