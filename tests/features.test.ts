@@ -54,7 +54,7 @@ describe("Phase 2: red-lines, opt-out radar, and adversarial injection canary", 
   });
 
   it("catches hidden prompt injection in adversarial-inject.html while still grading the real clause worse", () => {
-    const html = fs.readFileSync(path.join(rootDir, "data/fixtures/adversarial-inject.html"), "utf8");
+    const html = fs.readFileSync(path.join(rootDir, "tests/fixtures/FIXTURE-adversarial-inject.html"), "utf8");
     const cleaned = cleanPolicyContent(html);
     const injection = scanForPromptInjection(cleaned.text, cleaned.hiddenSegments);
 

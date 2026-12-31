@@ -28,19 +28,22 @@ describe("Phase 0: repository bootstrap and fixtures", () => {
     }
   });
 
-  it("includes 5 saved policy fixtures plus 1 adversarial prompt-injection fixture", () => {
+  it("keeps synthetic test fixtures strictly inside tests/fixtures/ with FIXTURE prefix", () => {
     const expected = [
-      "spotify-privacy-v1.html",
-      "dropbox-terms-v1.html",
-      "github-terms-v1.html",
-      "discord-terms-v1.html",
-      "notion-terms-v1.html",
-      "adversarial-inject.html"
+      "FIXTURE-spotify-privacy-v1.html",
+      "FIXTURE-dropbox-terms-v1.html",
+      "FIXTURE-github-terms-v1.html",
+      "FIXTURE-discord-terms-v1.html",
+      "FIXTURE-notion-terms-v1.html",
+      "FIXTURE-adversarial-inject.html",
+      "FIXTURE-golden-changes.json"
     ];
     for (const file of expected) {
-      const fullPath = path.join(rootDir, "data/fixtures", file);
+      const fullPath = path.join(rootDir, "tests/fixtures", file);
       expect(fs.existsSync(fullPath), `${file} should exist`).toBe(true);
       expect(fs.readFileSync(fullPath, "utf8").length).toBeGreaterThan(100);
     }
+    expect(fs.existsSync(path.join(rootDir, "data/golden-changes.json"))).toBe(false);
+    expect(fs.existsSync(path.join(rootDir, "data/fixtures"))).toBe(false);
   });
 });

@@ -1,11 +1,12 @@
 import path from "node:path";
 import { DEFAULT_RED_LINES_MD, parseRedLinesMarkdown } from "../src/core/redlines.js";
-import { loadRecordedHistoryPairs, replayHistoricalChanges } from "../src/sources/ota.js";
+import { loadRecordedHistoryPairsFromFile, replayHistoricalChanges } from "../src/sources/ota.js";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 
 function main(): void {
-  const pairs = loadRecordedHistoryPairs(rootDir);
+  const fixturePath = path.join(rootDir, "tests/fixtures/FIXTURE-golden-changes.json");
+  const pairs = loadRecordedHistoryPairsFromFile(fixturePath);
   const redLines = parseRedLinesMarkdown(DEFAULT_RED_LINES_MD);
   const summary = replayHistoricalChanges(pairs, redLines);
 

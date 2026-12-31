@@ -107,12 +107,12 @@ export async function fetchFromOpenTermsArchive(
 }
 
 /**
- * Loads the recorded 6-month historical change pairs (from golden-changes.json + optional OTA cache).
+ * Loads historical pairs from an explicit JSON file path (used strictly in tests).
+ * Production code must NEVER load synthetic fixtures.
  */
-export function loadRecordedHistoryPairs(rootDir: string): OtaHistoricalPair[] {
-  const goldenPath = path.join(rootDir, "data/golden-changes.json");
-  if (!fs.existsSync(goldenPath)) return [];
-  return JSON.parse(fs.readFileSync(goldenPath, "utf8")) as OtaHistoricalPair[];
+export function loadRecordedHistoryPairsFromFile(filePath: string): OtaHistoricalPair[] {
+  if (!fs.existsSync(filePath)) return [];
+  return JSON.parse(fs.readFileSync(filePath, "utf8")) as OtaHistoricalPair[];
 }
 
 /**

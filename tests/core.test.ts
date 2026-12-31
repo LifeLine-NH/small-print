@@ -22,7 +22,7 @@ describe("Phase 1: deterministic core engine", () => {
   });
 
   it("cleans HTML boilerplate and captures hidden DOM nodes separately", () => {
-    const html = fs.readFileSync(path.join(rootDir, "data/fixtures/adversarial-inject.html"), "utf8");
+    const html = fs.readFileSync(path.join(rootDir, "tests/fixtures/FIXTURE-adversarial-inject.html"), "utf8");
     const cleaned = cleanPolicyContent(html);
 
     expect(cleaned.effectiveDate).toBe("2026-12-28");
@@ -34,7 +34,7 @@ describe("Phase 1: deterministic core engine", () => {
 
   it("matches all hand-verified golden policy changes with exact grades and topics", () => {
     const golden = JSON.parse(
-      fs.readFileSync(path.join(rootDir, "data/golden-changes.json"), "utf8")
+      fs.readFileSync(path.join(rootDir, "tests/fixtures/FIXTURE-golden-changes.json"), "utf8")
     ) as Array<{
       id: string;
       expectedGrade: ChangeGrade;

@@ -3,7 +3,7 @@ import path from "node:path";
 import { DEFAULT_RED_LINES_MD, parseRedLinesMarkdown } from "../src/core/redlines.js";
 import type { ServiceSpec } from "../src/core/types.js";
 import { fetchServicePolicy } from "../src/sources/fetcher.js";
-import { loadRecordedHistoryPairs, replayHistoricalChanges } from "../src/sources/ota.js";
+import { loadRecordedHistoryPairsFromFile, replayHistoricalChanges } from "../src/sources/ota.js";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 
@@ -41,7 +41,7 @@ describe("Phase 3: live fetcher with OTA fallback and 6-month replay", () => {
   });
 
   it("replays all recorded historical changes with zero missed changes", () => {
-    const pairs = loadRecordedHistoryPairs(rootDir);
+    const pairs = loadRecordedHistoryPairsFromFile(path.join(rootDir, "tests/fixtures/FIXTURE-golden-changes.json"));
     const summary = replayHistoricalChanges(pairs, parseRedLinesMarkdown(DEFAULT_RED_LINES_MD));
 
     expect(summary.totalRecordedChanges).toBeGreaterThanOrEqual(4);

@@ -3,14 +3,11 @@ import path from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { answerPolicyQuestion, type SemanticRetriever } from "../agent/qa.js";
-import { loadDefaultServices, runNightlyWatch, seedHistoricalReplay, type OptionalPartnerHooks } from "../agent/runner.js";
+import { loadDefaultServices, runNightlyWatch, type OptionalPartnerHooks } from "../agent/runner.js";
 import { createEvidenceStore, type EvidenceStore } from "../connectors/box.js";
 import { OpenRouterConnectorClient } from "../connectors/openrouter.js";
-import { cleanPolicyContent } from "../core/clean.js";
-import { computePolicyDiff } from "../core/diff.js";
-import { gradePolicyDiff } from "../core/grade.js";
 import { sha256Hex } from "../core/hash.js";
-import { auditSpriteEnvironment, scanForPromptInjection } from "../core/injection.js";
+import { auditSpriteEnvironment } from "../core/injection.js";
 
 export interface AppDependencies {
   rootDir: string;
@@ -26,16 +23,6 @@ export function createApp(deps: AppDependencies): Hono {
   const store = deps.store ?? createEvidenceStore();
   const ai = deps.ai ?? new OpenRouterConnectorClient();
   let runInFlight = false;
-  let seededOnce = false;
-
-  async function ensureSeeded(): Promise<void> {
-    if (seededOnce) return;
-    seededOnce = true;
-    const existing = await store.listChanges();
-    if (existing.length === 0) {
-      await seedHistoricalReplay(rootDir, store, ai, deps.partnerHooks);
-    }
-  }
 
   app.get("/health", (c) => {
     return c.json({
@@ -47,7 +34,6 @@ export function createApp(deps: AppDependencies): Hono {
   });
 
   app.get("/api/overview", async (c) => {
-    await ensureSeeded();
     const defaultServices = loadDefaultServices(rootDir);
     const watchlist = await store.readWatchlist(defaultServices);
     const snapshots = await store.listSnapshots();
@@ -72,7 +58,6 @@ export function createApp(deps: AppDependencies): Hono {
   });
 
   app.get("/api/services", async (c) => {
-    await ensureSeeded();
     const defaultServices = loadDefaultServices(rootDir);
     const watchlist = await store.readWatchlist(defaultServices);
     const snapshots = await store.listSnapshots();
@@ -95,7 +80,6 @@ export function createApp(deps: AppDependencies): Hono {
   });
 
   app.get("/api/changes", async (c) => {
-    await ensureSeeded();
     const gradeFilter = c.req.query("grade");
     const topicFilter = c.req.query("topic");
     const redLineOnly = c.req.query("redLine") === "true";
@@ -115,7 +99,6 @@ export function createApp(deps: AppDependencies): Hono {
   });
 
   app.get("/api/redlines", async (c) => {
-    await ensureSeeded();
     const redLines = await store.readRedLines();
     return c.json({ redLines, boxPath: "/SmallPrint/my-red-lines.md" });
   });
@@ -131,13 +114,11 @@ export function createApp(deps: AppDependencies): Hono {
   });
 
   app.get("/api/digests/latest", async (c) => {
-    await ensureSeeded();
     const digest = await store.getLatestDigest();
     return c.json({ digest });
   });
 
   app.post("/api/ask", async (c) => {
-    await ensureSeeded();
     const body = (await c.req.json()) as { question?: string };
     if (!body.question || !body.question.trim()) {
       return c.json({ error: "question is required" }, 400);
@@ -152,7 +133,6 @@ export function createApp(deps: AppDependencies): Hono {
   });
 
   app.post("/api/verify", async (c) => {
-    await ensureSeeded();
     const body = (await c.req.json()) as { boxPath?: string; expectedSha256?: string };
     if (!body.boxPath) {
       return c.json({ error: "boxPath is required" }, 400);
@@ -174,28 +154,19 @@ export function createApp(deps: AppDependencies): Hono {
     });
   });
 
-  app.post("/api/demo/run-injection", async (c) => {
-    await ensureSeeded();
-    const fixturePath = path.join(rootDir, "data/fixtures/adversarial-inject.html");
-    const html = fs.readFileSync(fixturePath, "utf8");
-    const cleaned = cleanPolicyContent(html);
-    const injection = scanForPromptInjection(cleaned.text, cleaned.hiddenSegments);
-    const redLines = await store.readRedLines();
-
-    const baseline =
-      "# CloudSync Terms of Service\nEffective Date: 2026-06-01\n## 1. Content\nYour files remain private and are never used to train AI.";
-    const diff = computePolicyDiff(baseline, injection.sanitizedText);
-    const grade = gradePolicyDiff(diff, redLines);
+  app.get("/api/security-audit", async (c) => {
     const envAudit = auditSpriteEnvironment();
-
-    return c.json({
-      fixture: "adversarial-inject.html",
-      hiddenSegmentsFound: cleaned.hiddenSegments,
-      injection,
-      grade,
-      diffHunks: diff.hunks,
-      envAudit
-    });
+    const changes = await store.listChanges();
+    const injectionAlerts = changes
+      .filter((ch) => ch.injection?.detected)
+      .map((ch) => ({
+        serviceName: ch.serviceName,
+        docType: ch.docType,
+        effectiveDate: ch.effectiveDate,
+        severity: ch.injection.severity,
+        matches: ch.injection.matches
+      }));
+    return c.json({ envAudit, injectionAlerts });
   });
 
   app.post("/api/run", async (c) => {
@@ -204,11 +175,7 @@ export function createApp(deps: AppDependencies): Hono {
     }
     runInFlight = true;
     try {
-      const body = (await c.req.json().catch(() => ({}))) as { mode?: "replay" | "live" };
-      const summary =
-        body.mode === "live"
-          ? await runNightlyWatch(rootDir, store, ai, { hooks: deps.partnerHooks, maxServices: 5 })
-          : await seedHistoricalReplay(rootDir, store, ai, deps.partnerHooks);
+      const summary = await runNightlyWatch(rootDir, store, ai, { hooks: deps.partnerHooks });
       return c.json({ ok: true, summary });
     } finally {
       runInFlight = false;

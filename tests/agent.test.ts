@@ -3,11 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { answerPolicyQuestion } from "../src/agent/qa.js";
-import { seedHistoricalReplay } from "../src/agent/runner.js";
 import { LocalFakeBoxStore } from "../src/connectors/box.js";
 import { OpenRouterConnectorClient } from "../src/connectors/openrouter.js";
-
-const rootDir = path.resolve(import.meta.dirname, "..");
+import { sha256Hex } from "../src/core/hash.js";
 
 function makeTempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -68,16 +66,27 @@ describe("Phase 5: cached OpenRouter AI, quoted Q&A, digest, and nightly runner"
     expect(fetchCalls).toBe(1);
   });
 
-  it("runs historical replay end-to-end into LocalFakeBoxStore and answers quoted Q&A accurately", async () => {
+  it("answers quoted Q&A strictly from stored snapshots and returns empty state when store is empty", async () => {
     const boxDir = makeTempDir("small-print-box-");
     const cacheDir = makeTempDir("small-print-cache-");
     const store = new LocalFakeBoxStore(boxDir);
     const ai = new OpenRouterConnectorClient({ cacheDir });
 
-    const summary = await seedHistoricalReplay(rootDir, store, ai);
-    expect(summary.changesDetected).toBeGreaterThanOrEqual(4);
-    expect(summary.worseAlerts).toBeGreaterThanOrEqual(2);
-    expect(summary.digest.boxPath).toContain("/SmallPrint/digests/");
+    const emptyQa = await answerPolicyQuestion("Which of my apps force binding arbitration?", store, ai);
+    expect(emptyQa.citations.length).toBe(0);
+
+    const text = "# Sample Terms\nAll disputes will be resolved exclusively through binding arbitration.";
+    await store.saveSnapshot({
+      serviceId: "discord",
+      serviceName: "Discord",
+      docType: "terms",
+      url: "https://discord.com/terms",
+      fetchedAt: "2026-12-31T00:00:00Z",
+      effectiveDate: "2026-11-25",
+      sourceType: "ota_replay",
+      cleanText: text,
+      sha256: sha256Hex(text)
+    });
 
     const qa = await answerPolicyQuestion("Which of my apps force binding arbitration?", store, ai);
     expect(qa.citations.length).toBeGreaterThan(0);
