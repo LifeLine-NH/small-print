@@ -3,200 +3,220 @@
     "id": "spotify",
     "name": "Spotify",
     "category": "media",
+    "otaRepo": "OpenTermsArchive/pga-versions",
     "otaSlug": "Spotify",
     "documents": [
-      { "type": "terms", "url": "https://www.spotify.com/us/legal/end-user-agreement/" },
-      { "type": "privacy", "url": "https://www.spotify.com/us/legal/privacy-policy/" }
-    ]
-  },
-  {
-    "id": "dropbox",
-    "name": "Dropbox",
-    "category": "storage",
-    "otaSlug": "Dropbox",
-    "documents": [
-      { "type": "terms", "url": "https://www.dropbox.com/terms" },
-      { "type": "privacy", "url": "https://www.dropbox.com/privacy" }
-    ]
-  },
-  {
-    "id": "notion",
-    "name": "Notion",
-    "category": "productivity",
-    "otaSlug": "Notion",
-    "documents": [
-      { "type": "terms", "url": "https://www.notion.so/Terms-and-Privacy-28ffdd083dc3473e9c2da6ec011b58ac" },
-      { "type": "privacy", "url": "https://www.notion.so/Privacy-Policy-3468d120cf614d4c9014c09f6adc9091" }
-    ]
-  },
-  {
-    "id": "figma",
-    "name": "Figma",
-    "category": "design",
-    "otaSlug": "Figma",
-    "documents": [
-      { "type": "terms", "url": "https://www.figma.com/legal/tos/" },
-      { "type": "privacy", "url": "https://www.figma.com/legal/privacy/" }
+      { "type": "terms", "url": "https://www.spotify.com/us/legal/end-user-agreement/", "otaPath": "Spotify/Terms of Service.md" },
+      { "type": "privacy", "url": "https://www.spotify.com/us/legal/privacy-policy/", "otaPath": "Spotify/Privacy Policy.md" }
     ]
   },
   {
     "id": "github",
     "name": "GitHub",
     "category": "developer",
+    "otaRepo": "OpenTermsArchive/contrib-versions",
     "otaSlug": "GitHub",
     "documents": [
-      { "type": "terms", "url": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service" },
-      { "type": "privacy", "url": "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" }
+      { "type": "terms", "url": "https://docs.github.com/en/site-policy/github-terms/github-terms-of-service", "otaPath": "GitHub/Terms of Service.md" },
+      { "type": "privacy", "url": "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement", "otaPath": "GitHub/Privacy Policy.md" }
     ]
   },
   {
     "id": "discord",
     "name": "Discord",
     "category": "communication",
+    "otaRepo": "OpenTermsArchive/contrib-versions",
     "otaSlug": "Discord",
     "documents": [
-      { "type": "terms", "url": "https://discord.com/terms" },
-      { "type": "privacy", "url": "https://discord.com/privacy" }
+      { "type": "terms", "url": "https://discord.com/terms", "otaPath": "Discord/Terms of Service.md" },
+      { "type": "privacy", "url": "https://discord.com/privacy", "otaPath": "Discord/Privacy Policy.md" }
     ]
   },
   {
     "id": "reddit",
     "name": "Reddit",
     "category": "social",
+    "otaRepo": "OpenTermsArchive/pga-versions",
     "otaSlug": "Reddit",
     "documents": [
-      { "type": "terms", "url": "https://www.redditinc.com/policies/user-agreement" },
-      { "type": "privacy", "url": "https://www.reddit.com/policies/privacy-policy" }
-    ]
-  },
-  {
-    "id": "openai",
-    "name": "OpenAI",
-    "category": "ai",
-    "otaSlug": "OpenAI",
-    "documents": [
-      { "type": "terms", "url": "https://openai.com/policies/terms-of-use/" },
-      { "type": "privacy", "url": "https://openai.com/policies/privacy-policy/" }
-    ]
-  },
-  {
-    "id": "anthropic",
-    "name": "Anthropic",
-    "category": "ai",
-    "otaSlug": "Anthropic",
-    "documents": [
-      { "type": "terms", "url": "https://www.anthropic.com/legal/consumer-terms" },
-      { "type": "privacy", "url": "https://www.anthropic.com/legal/privacy" }
-    ]
-  },
-  {
-    "id": "slack",
-    "name": "Slack",
-    "category": "communication",
-    "otaSlug": "Slack",
-    "documents": [
-      { "type": "terms", "url": "https://slack.com/terms-of-service" },
-      { "type": "privacy", "url": "https://slack.com/trust/privacy/privacy-policy" }
+      { "type": "terms", "url": "https://www.redditinc.com/policies/user-agreement", "otaPath": "Reddit/Terms of Service.md" },
+      { "type": "privacy", "url": "https://www.reddit.com/policies/privacy-policy", "otaPath": "Reddit/Privacy Policy.md" }
     ]
   },
   {
     "id": "zoom",
     "name": "Zoom",
     "category": "communication",
+    "otaRepo": "OpenTermsArchive/contrib-versions",
     "otaSlug": "Zoom",
     "documents": [
-      { "type": "terms", "url": "https://explore.zoom.us/en/terms/" },
-      { "type": "privacy", "url": "https://explore.zoom.us/en/privacy/" }
-    ]
-  },
-  {
-    "id": "adobe",
-    "name": "Adobe",
-    "category": "design",
-    "otaSlug": "Adobe",
-    "documents": [
-      { "type": "terms", "url": "https://www.adobe.com/legal/terms.html" },
-      { "type": "privacy", "url": "https://www.adobe.com/privacy/policy.html" }
-    ]
-  },
-  {
-    "id": "canva",
-    "name": "Canva",
-    "category": "design",
-    "otaSlug": "Canva",
-    "documents": [
-      { "type": "terms", "url": "https://www.canva.com/policies/terms-of-use/" },
-      { "type": "privacy", "url": "https://www.canva.com/policies/privacy-policy/" }
-    ]
-  },
-  {
-    "id": "stripe",
-    "name": "Stripe",
-    "category": "finance",
-    "otaSlug": "Stripe",
-    "documents": [
-      { "type": "terms", "url": "https://stripe.com/legal/ssa" },
-      { "type": "privacy", "url": "https://stripe.com/privacy" }
+      { "type": "terms", "url": "https://explore.zoom.us/en/terms/", "otaPath": "Zoom/Terms of Service.md" },
+      { "type": "privacy", "url": "https://explore.zoom.us/en/privacy/", "otaPath": "Zoom/Privacy Policy.md" }
     ]
   },
   {
     "id": "x",
     "name": "X",
     "category": "social",
+    "otaRepo": "OpenTermsArchive/pga-versions",
     "otaSlug": "X",
     "documents": [
-      { "type": "terms", "url": "https://x.com/en/tos" },
-      { "type": "privacy", "url": "https://x.com/en/privacy" }
+      { "type": "terms", "url": "https://x.com/en/tos", "otaPath": "X/Terms of Service.md" },
+      { "type": "privacy", "url": "https://x.com/en/privacy", "otaPath": "X/Privacy Policy.md" }
     ]
   },
   {
     "id": "linkedin",
     "name": "LinkedIn",
     "category": "social",
+    "otaRepo": "OpenTermsArchive/pga-versions",
     "otaSlug": "LinkedIn",
     "documents": [
-      { "type": "terms", "url": "https://www.linkedin.com/legal/user-agreement" },
-      { "type": "privacy", "url": "https://www.linkedin.com/legal/privacy-policy" }
+      { "type": "terms", "url": "https://www.linkedin.com/legal/user-agreement", "otaPath": "LinkedIn/Terms of Service.md" },
+      { "type": "privacy", "url": "https://www.linkedin.com/legal/privacy-policy", "otaPath": "LinkedIn/Privacy Policy.md" }
     ]
   },
   {
     "id": "substack",
     "name": "Substack",
     "category": "media",
+    "otaRepo": "OpenTermsArchive/contrib-versions",
     "otaSlug": "Substack",
     "documents": [
-      { "type": "terms", "url": "https://substack.com/tos" },
-      { "type": "privacy", "url": "https://substack.com/privacy" }
+      { "type": "terms", "url": "https://substack.com/tos", "otaPath": "Substack/Terms of Service.md" },
+      { "type": "privacy", "url": "https://substack.com/privacy", "otaPath": "Substack/Privacy Policy.md" }
     ]
   },
   {
     "id": "linear",
     "name": "Linear",
     "category": "developer",
+    "otaRepo": "OpenTermsArchive/contrib-versions",
     "otaSlug": "Linear",
     "documents": [
-      { "type": "terms", "url": "https://linear.app/terms" },
-      { "type": "privacy", "url": "https://linear.app/privacy" }
-    ]
-  },
-  {
-    "id": "vercel",
-    "name": "Vercel",
-    "category": "developer",
-    "otaSlug": "Vercel",
-    "documents": [
-      { "type": "terms", "url": "https://vercel.com/legal/terms" },
-      { "type": "privacy", "url": "https://vercel.com/legal/privacy-policy" }
+      { "type": "terms", "url": "https://linear.app/terms", "otaPath": "Linear/Terms of Service.md" },
+      { "type": "privacy", "url": "https://linear.app/privacy", "otaPath": "Linear/Privacy Policy.md" }
     ]
   },
   {
     "id": "cloudflare",
     "name": "Cloudflare",
     "category": "developer",
+    "otaRepo": "OpenTermsArchive/contrib-versions",
     "otaSlug": "Cloudflare",
     "documents": [
-      { "type": "terms", "url": "https://www.cloudflare.com/terms/" },
-      { "type": "privacy", "url": "https://www.cloudflare.com/privacypolicy/" }
+      { "type": "terms", "url": "https://www.cloudflare.com/terms/", "otaPath": "Cloudflare/Terms of Service.md" },
+      { "type": "privacy", "url": "https://www.cloudflare.com/privacypolicy/", "otaPath": "Cloudflare/Privacy Policy.md" }
+    ]
+  },
+  {
+    "id": "dropbox",
+    "name": "Dropbox",
+    "category": "storage",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://www.dropbox.com/terms", "otaPath": null },
+      { "type": "privacy", "url": "https://www.dropbox.com/privacy", "otaPath": null }
+    ]
+  },
+  {
+    "id": "notion",
+    "name": "Notion",
+    "category": "productivity",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://www.notion.so/Terms-and-Privacy-28ffdd083dc3473e9c2da6ec011b58ac", "otaPath": null },
+      { "type": "privacy", "url": "https://www.notion.so/Privacy-Policy-3468d120cf614d4c9014c09f6adc9091", "otaPath": null }
+    ]
+  },
+  {
+    "id": "figma",
+    "name": "Figma",
+    "category": "design",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://www.figma.com/legal/tos/", "otaPath": null },
+      { "type": "privacy", "url": "https://www.figma.com/legal/privacy/", "otaPath": null }
+    ]
+  },
+  {
+    "id": "openai",
+    "name": "OpenAI",
+    "category": "ai",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://openai.com/policies/terms-of-use/", "otaPath": null },
+      { "type": "privacy", "url": "https://openai.com/policies/privacy-policy/", "otaPath": null }
+    ]
+  },
+  {
+    "id": "anthropic",
+    "name": "Anthropic",
+    "category": "ai",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://www.anthropic.com/legal/consumer-terms", "otaPath": null },
+      { "type": "privacy", "url": "https://www.anthropic.com/legal/privacy", "otaPath": null }
+    ]
+  },
+  {
+    "id": "slack",
+    "name": "Slack",
+    "category": "communication",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://slack.com/terms-of-service", "otaPath": null },
+      { "type": "privacy", "url": "https://slack.com/trust/privacy/privacy-policy", "otaPath": null }
+    ]
+  },
+  {
+    "id": "adobe",
+    "name": "Adobe",
+    "category": "design",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://www.adobe.com/legal/terms.html", "otaPath": null },
+      { "type": "privacy", "url": "https://www.adobe.com/privacy/policy.html", "otaPath": null }
+    ]
+  },
+  {
+    "id": "canva",
+    "name": "Canva",
+    "category": "design",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://www.canva.com/policies/terms-of-use/", "otaPath": null },
+      { "type": "privacy", "url": "https://www.canva.com/policies/privacy-policy/", "otaPath": null }
+    ]
+  },
+  {
+    "id": "stripe",
+    "name": "Stripe",
+    "category": "finance",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://stripe.com/legal/ssa", "otaPath": null },
+      { "type": "privacy", "url": "https://stripe.com/privacy", "otaPath": null }
+    ]
+  },
+  {
+    "id": "vercel",
+    "name": "Vercel",
+    "category": "developer",
+    "otaRepo": null,
+    "otaSlug": "",
+    "documents": [
+      { "type": "terms", "url": "https://vercel.com/legal/terms", "otaPath": null },
+      { "type": "privacy", "url": "https://vercel.com/legal/privacy-policy", "otaPath": null }
     ]
   }
 ]

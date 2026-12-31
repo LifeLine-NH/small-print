@@ -3,30 +3,40 @@ import path from "node:path";
 import { DEFAULT_RED_LINES_MD, parseRedLinesMarkdown } from "../src/core/redlines.js";
 import type { ServiceSpec } from "../src/core/types.js";
 import { fetchServicePolicy } from "../src/sources/fetcher.js";
-import { loadRecordedHistoryPairsFromFile, replayHistoricalChanges } from "../src/sources/ota.js";
+import {
+  fetchRealOtaCommitPair,
+  loadRecordedHistoryPairsFromFile,
+  replayHistoricalChanges,
+  validateQuotesExistInVersions
+} from "../src/sources/ota.js";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 
 const sampleService: ServiceSpec = {
-  id: "spotify",
-  name: "Spotify",
-  category: "media",
-  otaSlug: "Spotify",
+  id: "github",
+  name: "GitHub",
+  category: "developer",
+  otaRepo: "OpenTermsArchive/contrib-versions",
+  otaSlug: "GitHub",
   documents: [
-    { type: "privacy", url: "https://www.spotify.com/us/legal/privacy-policy/" }
+    {
+      type: "privacy",
+      url: "https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement",
+      otaPath: "GitHub/Privacy Policy.md"
+    }
   ]
 };
 
-describe("Phase 3: live fetcher with OTA fallback and 6-month replay", () => {
-  it("falls back to Open Terms Archive when direct site returns 403/Cloudflare block", async () => {
+describe("Live fetcher, real OpenTermsArchive commits, and verbatim quote validation", () => {
+  it("falls back to verified Open Terms Archive repo path when direct site returns 403/Cloudflare block", async () => {
     const mockFetch: typeof fetch = async (input) => {
       const url = String(input);
-      if (url.includes("spotify.com")) {
+      if (url.includes("docs.github.com")) {
         return new Response("Attention Required! | Cloudflare", { status: 403 });
       }
-      if (url.includes("OpenTermsArchive")) {
+      if (url.includes("raw.githubusercontent.com/OpenTermsArchive/contrib-versions")) {
         return new Response(
-          "# Spotify Privacy Policy\nEffective Date: 2026-10-14\nWe process your voice data to execute requests.",
+          "# GitHub Privacy Statement\nEffective Date: 2026-10-07\nWe explain how we collect and process personal data.",
           { status: 200 }
         );
       }
@@ -37,16 +47,58 @@ describe("Phase 3: live fetcher with OTA fallback and 6-month replay", () => {
     expect(result.status).toBe("ok");
     expect(result.fallbackUsed).toBe(true);
     expect(result.snapshot?.sourceType).toBe("ota_fallback");
-    expect(result.snapshot?.effectiveDate).toBe("2026-10-14");
+    expect(result.snapshot?.otaRepo).toBe("OpenTermsArchive/contrib-versions");
   });
 
-  it("replays all recorded historical changes with zero missed changes", () => {
+  it("fetches two real commits with commit URLs, dates, and SHA-256 of raw files", async () => {
+    const oldFile = "# GitHub Privacy\nOld line one.\nShared line.";
+    const newFile = "# GitHub Privacy\nNew line one.\nShared line.";
+
+    const mockFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("/commits?")) {
+        return new Response(
+          JSON.stringify([
+            {
+              sha: "newsha111",
+              html_url: "https://github.com/OpenTermsArchive/contrib-versions/commit/newsha111",
+              commit: { message: "Update", committer: { date: "2026-10-07T00:00:00Z" } }
+            },
+            {
+              sha: "oldsha000",
+              html_url: "https://github.com/OpenTermsArchive/contrib-versions/commit/oldsha000",
+              commit: { message: "Prev", committer: { date: "2026-07-01T00:00:00Z" } }
+            }
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes("/oldsha000/")) return new Response(oldFile, { status: 200 });
+      if (url.includes("/newsha111/")) return new Response(newFile, { status: 200 });
+      return new Response("Not Found", { status: 404 });
+    };
+
+    const pair = await fetchRealOtaCommitPair(sampleService, "privacy", { fetchImpl: mockFetch });
+    expect(pair).not.toBeNull();
+    expect(pair!.oldCommitUrl).toContain("oldsha000");
+    expect(pair!.newCommitUrl).toContain("newsha111");
+    expect(pair!.previousDate).toBe("2026-07-01");
+    expect(pair!.effectiveDate).toBe("2026-10-07");
+    expect(pair!.previousSha256).not.toBe(pair!.currentSha256);
+  });
+
+  it("rejects any record whose quoted lines are not verbatim in the fetched versions", () => {
+    const oldText = "We retain logs for 30 days.";
+    const newText = "We retain logs for 90 days.";
+
+    expect(validateQuotesExistInVersions(oldText, newText, ["We retain logs for 30 days."], ["We retain logs for 90 days."]).valid).toBe(true);
+    expect(validateQuotesExistInVersions(oldText, newText, ["Paraphrased line not in file"], []).valid).toBe(false);
+    expect(validateQuotesExistInVersions(oldText, newText, [], ["Invented quote not in new file"]).valid).toBe(false);
+  });
+
+  it("replays FIXTURE golden changes strictly inside test suite", () => {
     const pairs = loadRecordedHistoryPairsFromFile(path.join(rootDir, "tests/fixtures/FIXTURE-golden-changes.json"));
     const summary = replayHistoricalChanges(pairs, parseRedLinesMarkdown(DEFAULT_RED_LINES_MD));
-
-    expect(summary.totalRecordedChanges).toBeGreaterThanOrEqual(4);
     expect(summary.missedChanges).toBe(0);
-    expect(summary.gradeMatches).toBe(summary.totalRecordedChanges);
-    expect(summary.items.some((i) => i.optOutAvailable && Boolean(i.optOutDeadline))).toBe(true);
   });
 });

@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import path from "node:path";
 import { cleanPolicyContent } from "../core/clean.js";
 import { computePolicyDiff } from "../core/diff.js";
 import { gradePolicyDiff } from "../core/grade.js";
@@ -16,25 +15,41 @@ import type {
 } from "../core/types.js";
 import type { FetchLike } from "./fetcher.js";
 
-const OTA_RAW_BASE = "https://raw.githubusercontent.com/OpenTermsArchive/contrib-versions/main";
-
-const OTA_DOC_FILENAMES: Record<PolicyDocType, string[]> = {
-  terms: ["Terms of Service.md", "Terms of Use.md", "User Agreement.md"],
-  privacy: ["Privacy Policy.md", "Privacy Statement.md"]
-};
-
 export interface OtaHistoricalPair {
   id: string;
   serviceId: string;
   serviceName: string;
   docType: PolicyDocType;
   sourceUrl: string;
+  otaRepo?: string;
+  otaPath?: string;
+  oldCommitUrl?: string;
+  newCommitUrl?: string;
   previousDate: string;
   effectiveDate: string;
   expectedGrade?: ChangeGrade;
   expectedTopics?: PolicyTopic[];
   previousText: string;
   currentText: string;
+}
+
+export interface RealOtaVersionPair {
+  serviceId: string;
+  serviceName: string;
+  docType: PolicyDocType;
+  sourceUrl: string;
+  otaRepo: string;
+  otaPath: string;
+  oldCommitSha: string;
+  newCommitSha: string;
+  oldCommitUrl: string;
+  newCommitUrl: string;
+  previousDate: string;
+  effectiveDate: string;
+  previousRawText: string;
+  currentRawText: string;
+  previousSha256: string;
+  currentSha256: string;
 }
 
 export interface ReplayItemReport {
@@ -64,46 +79,177 @@ export interface ReplaySummary {
   items: ReplayItemReport[];
 }
 
+function getGithubApiBase(): string {
+  const connector = process.env.GITHUB_CONNECTOR_URL?.replace(/\/+$/, "");
+  return connector || "https://api.github.com";
+}
+
+function encodeRepoPath(filePath: string): string {
+  return filePath
+    .split("/")
+    .map((seg) => encodeURIComponent(seg))
+    .join("/");
+}
+
 /**
- * Attempts to fetch a service's latest public Markdown snapshot from Open Terms Archive.
+ * Verifies that every quoted removed line appears verbatim in oldText
+ * and every quoted added line appears verbatim in newText.
+ * Rejects any record whose quoted lines cannot be verified against the fetched files.
+ */
+export function validateQuotesExistInVersions(
+  oldText: string,
+  newText: string,
+  removedLines: string[],
+  addedLines: string[]
+): { valid: boolean; reason?: string } {
+  const normalize = (s: string) => s.replace(/\r\n/g, "\n").replace(/[ \t]+/g, " ");
+  const normOld = normalize(oldText);
+  const normNew = normalize(newText);
+
+  for (const line of removedLines) {
+    const target = normalize(line).trim();
+    if (target.length > 0 && !normOld.includes(target)) {
+      return { valid: false, reason: `Removed quote not found in previous version: "${target.slice(0, 80)}"` };
+    }
+  }
+  for (const line of addedLines) {
+    const target = normalize(line).trim();
+    if (target.length > 0 && !normNew.includes(target)) {
+      return { valid: false, reason: `Added quote not found in new version: "${target.slice(0, 80)}"` };
+    }
+  }
+  return { valid: true };
+}
+
+/**
+ * Fetches a service's latest public Markdown snapshot from its exact verified
+ * Open Terms Archive repository and file path.
  */
 export async function fetchFromOpenTermsArchive(
   service: ServiceSpec,
   docType: PolicyDocType,
   fetchImpl: FetchLike = fetch
 ): Promise<PolicySnapshot | null> {
-  const candidates = OTA_DOC_FILENAMES[docType];
   const doc = service.documents.find((d) => d.type === docType);
-
-  for (const filename of candidates) {
-    const url = `${OTA_RAW_BASE}/${encodeURIComponent(service.otaSlug)}/${encodeURIComponent(filename)}`;
-    try {
-      const res = await fetchImpl(url, {
-        headers: { "User-Agent": "SmallPrintAgent/0.1 (OpenTermsArchive fallback)" }
-      });
-      if (!res.ok) continue;
-      const raw = await res.text();
-      if (raw.trim().length < 40) continue;
-
-      const cleaned = cleanPolicyContent(raw);
-      const fetchedAt = new Date().toISOString();
-      return {
-        serviceId: service.id,
-        serviceName: service.name,
-        docType,
-        url: doc?.url ?? url,
-        fetchedAt,
-        effectiveDate: cleaned.effectiveDate ?? fetchedAt.slice(0, 10),
-        sourceType: "ota_fallback",
-        cleanText: cleaned.text,
-        sha256: sha256Hex(cleaned.text),
-        hiddenSegments: cleaned.hiddenSegments
-      };
-    } catch {
-      // Try next filename candidate
-    }
+  if (!service.otaRepo || !doc?.otaPath) {
+    return null;
   }
-  return null;
+
+  const rawUrl = `https://raw.githubusercontent.com/${service.otaRepo}/main/${encodeRepoPath(doc.otaPath)}`;
+  try {
+    const res = await fetchImpl(rawUrl, {
+      headers: { "User-Agent": "SmallPrintAgent/0.1 (OpenTermsArchive)" }
+    });
+    if (!res.ok) return null;
+    const raw = await res.text();
+    if (raw.trim().length < 40) return null;
+
+    const cleaned = cleanPolicyContent(raw);
+    const fetchedAt = new Date().toISOString();
+    return {
+      serviceId: service.id,
+      serviceName: service.name,
+      docType,
+      url: doc.url,
+      fetchedAt,
+      effectiveDate: cleaned.effectiveDate ?? fetchedAt.slice(0, 10),
+      sourceType: "ota_fallback",
+      cleanText: raw,
+      sha256: sha256Hex(raw),
+      otaRepo: service.otaRepo,
+      otaPath: doc.otaPath
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches the latest two real Git commits and exact raw file contents from
+ * Open Terms Archive's public version repositories.
+ */
+export async function fetchRealOtaCommitPair(
+  service: ServiceSpec,
+  docType: PolicyDocType,
+  options: { fetchImpl?: FetchLike; githubApiBase?: string } = {}
+): Promise<RealOtaVersionPair | null> {
+  const doc = service.documents.find((d) => d.type === docType);
+  if (!service.otaRepo || !doc?.otaPath) {
+    return null;
+  }
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const apiBase = (options.githubApiBase ?? getGithubApiBase()).replace(/\/+$/, "");
+  const commitsUrl = `${apiBase}/repos/${service.otaRepo}/commits?path=${encodeURIComponent(doc.otaPath)}&per_page=5`;
+
+  const headers: Record<string, string> = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "SmallPrintAgent/0.1 (OpenTermsArchive)"
+  };
+
+  const commitsRes = await fetchImpl(commitsUrl, { headers });
+  if (!commitsRes.ok) {
+    return null;
+  }
+
+  const commits = (await commitsRes.json()) as Array<{
+    sha: string;
+    html_url?: string;
+    commit: {
+      message: string;
+      committer?: { date?: string };
+      author?: { date?: string };
+    };
+  }>;
+
+  // Need at least 2 real commits to compare
+  if (!Array.isArray(commits) || commits.length < 2) {
+    return null;
+  }
+
+  const newCommit = commits[0];
+  const oldCommit = commits[1];
+
+  const oldRawUrl = `https://raw.githubusercontent.com/${service.otaRepo}/${oldCommit.sha}/${encodeRepoPath(doc.otaPath)}`;
+  const newRawUrl = `https://raw.githubusercontent.com/${service.otaRepo}/${newCommit.sha}/${encodeRepoPath(doc.otaPath)}`;
+
+  const [oldRes, newRes] = await Promise.all([
+    fetchImpl(oldRawUrl, { headers: { "User-Agent": "SmallPrintAgent/0.1" } }),
+    fetchImpl(newRawUrl, { headers: { "User-Agent": "SmallPrintAgent/0.1" } })
+  ]);
+
+  if (!oldRes.ok || !newRes.ok) {
+    return null;
+  }
+
+  const previousRawText = await oldRes.text();
+  const currentRawText = await newRes.text();
+
+  if (previousRawText.trim() === currentRawText.trim()) {
+    return null;
+  }
+
+  const previousDate = (oldCommit.commit.committer?.date ?? oldCommit.commit.author?.date ?? "").slice(0, 10);
+  const effectiveDate = (newCommit.commit.committer?.date ?? newCommit.commit.author?.date ?? "").slice(0, 10);
+
+  return {
+    serviceId: service.id,
+    serviceName: service.name,
+    docType,
+    sourceUrl: doc.url,
+    otaRepo: service.otaRepo,
+    otaPath: doc.otaPath,
+    oldCommitSha: oldCommit.sha,
+    newCommitSha: newCommit.sha,
+    oldCommitUrl: oldCommit.html_url ?? `https://github.com/${service.otaRepo}/commit/${oldCommit.sha}`,
+    newCommitUrl: newCommit.html_url ?? `https://github.com/${service.otaRepo}/commit/${newCommit.sha}`,
+    previousDate,
+    effectiveDate,
+    previousRawText,
+    currentRawText,
+    previousSha256: sha256Hex(previousRawText),
+    currentSha256: sha256Hex(currentRawText)
+  };
 }
 
 /**

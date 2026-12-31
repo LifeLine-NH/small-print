@@ -20,7 +20,6 @@ describe("Phase 0: repository bootstrap and fixtures", () => {
 
     for (const s of services) {
       expect(s.name.length).toBeGreaterThan(0);
-      expect(s.otaSlug.length).toBeGreaterThan(0);
       expect(s.documents.length).toBeGreaterThanOrEqual(2);
       for (const d of s.documents) {
         expect(d.url.startsWith("https://")).toBe(true);

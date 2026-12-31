@@ -16,12 +16,14 @@ export type SourceType = "live" | "ota_fallback" | "ota_replay" | "fixture";
 export interface ServiceDocumentSpec {
   type: PolicyDocType;
   url: string;
+  otaPath?: string | null;
 }
 
 export interface ServiceSpec {
   id: string;
   name: string;
   category: string;
+  otaRepo?: string | null;
   otaSlug: string;
   documents: ServiceDocumentSpec[];
 }
@@ -48,6 +50,9 @@ export interface PolicySnapshot {
   sourceType: SourceType;
   cleanText: string;
   sha256: string;
+  commitUrl?: string;
+  otaRepo?: string;
+  otaPath?: string;
   hiddenSegments?: HiddenTextSegment[];
   boxPath?: string;
 }
@@ -125,6 +130,10 @@ export interface ChangeRecord {
   previousDate: string;
   previousSha256: string;
   currentSha256: string;
+  oldCommitUrl?: string;
+  newCommitUrl?: string;
+  otaRepo?: string;
+  otaPath?: string;
   diffHash: string;
   diff: DiffResult;
   grade: GradeResult;
