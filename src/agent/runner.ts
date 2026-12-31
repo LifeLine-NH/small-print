@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { cleanPolicyContent } from "../core/clean.js";
 import { computePolicyDiff } from "../core/diff.js";
-import { gradePolicyDiff } from "../core/grade.js";
+import { applyVerifiedVerdict, gradePolicyDiff } from "../core/grade.js";
 import { sha256Hex } from "../core/hash.js";
 import { scanForPromptInjection } from "../core/injection.js";
 import { buildOptOutAction } from "../core/optout.js";
@@ -13,12 +13,15 @@ import type {
   RunFailure,
   RunLogEntry,
   ServiceSpec,
-  TriggerSource
+  TriggerSource,
 } from "../core/types.js";
 import type { EvidenceStore } from "../connectors/box.js";
 import type { OpenRouterConnectorClient } from "../connectors/openrouter.js";
 import { fetchServicePolicy, type FetchLike } from "../sources/fetcher.js";
-import { fetchRealOtaCommitPair, validateQuotesExistInVersions } from "../sources/ota.js";
+import {
+  fetchRealOtaHistory,
+  validateQuotesExistInVersions,
+} from "../sources/ota.js";
 import { buildAudioBriefingScript, buildWeeklyDigest } from "./digest.js";
 
 export interface OptionalPartnerHooks {
@@ -54,7 +57,13 @@ export async function syncRealOtaHistory(
   rootDir: string,
   store: EvidenceStore,
   ai: OpenRouterConnectorClient,
-  options: { fetchImpl?: FetchLike; hooks?: OptionalPartnerHooks; maxChanges?: number; triggerSource?: TriggerSource } = {}
+  options: {
+    fetchImpl?: FetchLike;
+    hooks?: OptionalPartnerHooks;
+    maxChanges?: number;
+    changesPerDocument?: number;
+    triggerSource?: TriggerSource;
+  } = {},
 ): Promise<RunSummary> {
   const startedAt = new Date().toISOString();
   const triggerSource: TriggerSource = options.triggerSource ?? "manual_ui";
@@ -62,7 +71,9 @@ export async function syncRealOtaHistory(
   const watchlist = await store.readWatchlist(defaultServices);
   const redLines = await store.readRedLines();
 
-  const uncoveredServices = watchlist.filter((s) => !s.otaRepo).map((s) => s.name);
+  const uncoveredServices = watchlist
+    .filter((s) => !s.otaRepo)
+    .map((s) => s.name);
   const covered = watchlist.filter((s) => Boolean(s.otaRepo));
 
   let snapshotsSaved = 0;
@@ -72,7 +83,7 @@ export async function syncRealOtaHistory(
   const failures: RunFailure[] = [];
   const changes: ChangeRecord[] = [];
   const rejectedChanges: Array<{ serviceId: string; reason: string }> = [];
-  const maxChanges = options.maxChanges ?? 6;
+  const maxChanges = options.maxChanges ?? 30;
 
   for (const svc of covered) {
     if (changes.length >= maxChanges) break;
@@ -82,149 +93,165 @@ export async function syncRealOtaHistory(
       if (!doc.otaPath) continue;
       documentsChecked += 1;
 
-      const pair = await fetchRealOtaCommitPair(svc, doc.type, { fetchImpl: options.fetchImpl });
-      if (!pair) {
+      const pairs = await fetchRealOtaHistory(svc, doc.type, {
+        fetchImpl: options.fetchImpl,
+        maxChanges: options.changesPerDocument ?? 3,
+      });
+      if (pairs.length === 0) {
         failures.push({
           serviceId: svc.id,
           serviceName: svc.name,
           docType: doc.type,
           url: doc.url,
-          reason: `Could not fetch two distinct commits from ${svc.otaRepo}/${doc.otaPath}`
+          reason: `No real change found in recent commits of ${svc.otaRepo}/${doc.otaPath}, or the archive could not be reached`,
         });
         continue;
       }
 
       succeededCount += 1;
-      const diff = computePolicyDiff(pair.previousRawText, pair.currentRawText);
-      if (!diff.hasChanges) continue;
+      for (const pair of pairs) {
+        if (changes.length >= maxChanges) break;
+        const diff = computePolicyDiff(
+          pair.previousRawText,
+          pair.currentRawText,
+        );
+        if (!diff.hasChanges) continue;
 
-      const removedLines = diff.hunks.flatMap((h) => h.removed);
-      const addedLines = diff.hunks.flatMap((h) => h.added);
-      const validation = validateQuotesExistInVersions(
-        pair.previousRawText,
-        pair.currentRawText,
-        removedLines,
-        addedLines
-      );
+        const removedLines = diff.hunks.flatMap((h) => h.removed);
+        const addedLines = diff.hunks.flatMap((h) => h.added);
+        const validation = validateQuotesExistInVersions(
+          pair.previousRawText,
+          pair.currentRawText,
+          removedLines,
+          addedLines,
+        );
 
-      if (!validation.valid) {
-        rejectedChanges.push({ serviceId: svc.id, reason: validation.reason ?? "Quote validation failed" });
-        failures.push({
-          serviceId: svc.id,
-          serviceName: svc.name,
-          docType: doc.type,
-          url: doc.url,
-          reason: validation.reason ?? "Quote validation failed"
-        });
-        continue;
-      }
-
-      const nowIso = new Date().toISOString();
-      const prevSnap: PolicySnapshot = {
-        serviceId: svc.id,
-        serviceName: svc.name,
-        docType: doc.type,
-        url: pair.sourceUrl,
-        fetchedAt: nowIso,
-        effectiveDate: pair.previousDate,
-        sourceType: "ota_replay",
-        cleanText: pair.previousRawText,
-        sha256: pair.previousSha256,
-        commitUrl: pair.oldCommitUrl,
-        otaRepo: pair.otaRepo,
-        otaPath: pair.otaPath
-      };
-      prevSnap.boxPath = await store.saveSnapshot(prevSnap);
-      snapshotsSaved += 1;
-      boxUploads += 1;
-
-      const currSnap: PolicySnapshot = {
-        serviceId: svc.id,
-        serviceName: svc.name,
-        docType: doc.type,
-        url: pair.sourceUrl,
-        fetchedAt: nowIso,
-        effectiveDate: pair.effectiveDate,
-        sourceType: "ota_replay",
-        cleanText: pair.currentRawText,
-        sha256: pair.currentSha256,
-        commitUrl: pair.newCommitUrl,
-        otaRepo: pair.otaRepo,
-        otaPath: pair.otaPath
-      };
-      currSnap.boxPath = await store.saveSnapshot(currSnap);
-      snapshotsSaved += 1;
-      boxUploads += 1;
-      if (options.hooks?.indexSnapshot) await options.hooks.indexSnapshot(currSnap);
-
-      const injection = scanForPromptInjection(pair.currentRawText, []);
-      const grade = gradePolicyDiff(diff, redLines);
-      const explained = await ai.explainChange({
-        diffHash: diff.diffHash,
-        serviceName: svc.name,
-        docType: doc.type,
-        grade,
-        removedLines: removedLines.slice(0, 5),
-        addedLines: addedLines.slice(0, 5)
-      });
-
-      let optOut = undefined;
-      let boxOptOutPath = undefined;
-      if (grade.grade === "worse") {
-        const candidate = buildOptOutAction({
-          serviceId: svc.id,
-          serviceName: svc.name,
-          docType: doc.type,
-          effectiveDate: pair.effectiveDate,
-          sourceUrl: pair.sourceUrl,
-          evidenceSha256: pair.currentSha256,
-          quotedClause: addedLines.join("\n")
-        });
-        if (candidate.available) {
-          optOut = candidate;
-          boxOptOutPath = await store.saveOptOutLetter(optOut);
-          optOut.boxPath = boxOptOutPath;
-          boxUploads += 1;
+        if (!validation.valid) {
+          rejectedChanges.push({
+            serviceId: svc.id,
+            reason: validation.reason ?? "Quote validation failed",
+          });
+          failures.push({
+            serviceId: svc.id,
+            serviceName: svc.name,
+            docType: doc.type,
+            url: doc.url,
+            reason: validation.reason ?? "Quote validation failed",
+          });
+          continue;
         }
+
+        const nowIso = new Date().toISOString();
+        const prevSnap: PolicySnapshot = {
+          serviceId: svc.id,
+          serviceName: svc.name,
+          docType: doc.type,
+          url: pair.sourceUrl,
+          fetchedAt: nowIso,
+          effectiveDate: pair.previousDate,
+          sourceType: "ota_replay",
+          cleanText: pair.previousRawText,
+          sha256: pair.previousSha256,
+          commitUrl: pair.oldCommitUrl,
+          otaRepo: pair.otaRepo,
+          otaPath: pair.otaPath,
+        };
+        prevSnap.boxPath = await store.saveSnapshot(prevSnap);
+        snapshotsSaved += 1;
+        boxUploads += 1;
+
+        const currSnap: PolicySnapshot = {
+          serviceId: svc.id,
+          serviceName: svc.name,
+          docType: doc.type,
+          url: pair.sourceUrl,
+          fetchedAt: nowIso,
+          effectiveDate: pair.effectiveDate,
+          sourceType: "ota_replay",
+          cleanText: pair.currentRawText,
+          sha256: pair.currentSha256,
+          commitUrl: pair.newCommitUrl,
+          otaRepo: pair.otaRepo,
+          otaPath: pair.otaPath,
+        };
+        currSnap.boxPath = await store.saveSnapshot(currSnap);
+        snapshotsSaved += 1;
+        boxUploads += 1;
+        if (options.hooks?.indexSnapshot)
+          await options.hooks.indexSnapshot(currSnap);
+
+        const injection = scanForPromptInjection(pair.currentRawText, []);
+        const ruleGrade = gradePolicyDiff(diff, redLines);
+        const explained = await ai.explainChange({
+          diffHash: diff.diffHash,
+          serviceName: svc.name,
+          docType: doc.type,
+          grade: ruleGrade,
+          removedLines,
+          addedLines,
+        });
+        const grade = applyVerifiedVerdict(ruleGrade, explained);
+
+        let optOut = undefined;
+        let boxOptOutPath = undefined;
+        if (grade.grade === "worse") {
+          const candidate = buildOptOutAction({
+            serviceId: svc.id,
+            serviceName: svc.name,
+            docType: doc.type,
+            effectiveDate: pair.effectiveDate,
+            sourceUrl: pair.sourceUrl,
+            evidenceSha256: pair.currentSha256,
+            quotedClause: addedLines.join("\n"),
+          });
+          if (candidate.available) {
+            optOut = candidate;
+            boxOptOutPath = await store.saveOptOutLetter(optOut);
+            optOut.boxPath = boxOptOutPath;
+            boxUploads += 1;
+          }
+        }
+
+        const record: ChangeRecord = {
+          id: `${svc.id}-${doc.type}-${pair.effectiveDate}-${diff.diffHash.slice(0, 8)}`,
+          serviceId: svc.id,
+          serviceName: svc.name,
+          docType: doc.type,
+          sourceUrl: pair.sourceUrl,
+          sourceType: "ota_replay",
+          detectedAt: nowIso,
+          effectiveDate: pair.effectiveDate,
+          previousDate: pair.previousDate,
+          previousSha256: pair.previousSha256,
+          currentSha256: pair.currentSha256,
+          oldCommitUrl: pair.oldCommitUrl,
+          newCommitUrl: pair.newCommitUrl,
+          otaRepo: pair.otaRepo,
+          otaPath: pair.otaPath,
+          diffHash: diff.diffHash,
+          diff,
+          grade,
+          injection,
+          optOut,
+          explanation: explained.text,
+          explanationSource: explained.source,
+          boxSnapshotPath: currSnap.boxPath,
+          boxOptOutPath,
+        };
+
+        record.boxDiffPath = await store.saveDiffBundle(record);
+        boxUploads += 1;
+        changes.push(record);
       }
-
-      const record: ChangeRecord = {
-        id: `${svc.id}-${doc.type}-${pair.effectiveDate}-${diff.diffHash.slice(0, 8)}`,
-        serviceId: svc.id,
-        serviceName: svc.name,
-        docType: doc.type,
-        sourceUrl: pair.sourceUrl,
-        sourceType: "ota_replay",
-        detectedAt: nowIso,
-        effectiveDate: pair.effectiveDate,
-        previousDate: pair.previousDate,
-        previousSha256: pair.previousSha256,
-        currentSha256: pair.currentSha256,
-        oldCommitUrl: pair.oldCommitUrl,
-        newCommitUrl: pair.newCommitUrl,
-        otaRepo: pair.otaRepo,
-        otaPath: pair.otaPath,
-        diffHash: diff.diffHash,
-        diff,
-        grade,
-        injection,
-        optOut,
-        explanation: explained.text,
-        explanationSource: explained.source,
-        boxSnapshotPath: currSnap.boxPath,
-        boxOptOutPath
-      };
-
-      record.boxDiffPath = await store.saveDiffBundle(record);
-      boxUploads += 1;
-      changes.push(record);
     }
   }
 
   const allChanges = await store.listChanges();
   const digest = buildWeeklyDigest(allChanges);
   const audioBuffer = options.hooks?.generateAudioBriefing
-    ? await options.hooks.generateAudioBriefing(buildAudioBriefingScript(digest, allChanges))
+    ? await options.hooks.generateAudioBriefing(
+        buildAudioBriefingScript(digest, allChanges),
+      )
     : null;
   const savedDigest = await store.saveDigest(digest, audioBuffer ?? undefined);
   digest.boxPath = savedDigest.markdownPath;
@@ -243,7 +270,7 @@ export async function syncRealOtaHistory(
     unchangedCount: Math.max(0, succeededCount - changes.length),
     changesDetected: changes.length,
     boxUploads,
-    failures
+    failures,
   };
   await store.saveRunLog(runLog);
 
@@ -258,7 +285,7 @@ export async function syncRealOtaHistory(
     rejectedChanges,
     runLog,
     digest,
-    changes
+    changes,
   };
 }
 
@@ -270,14 +297,21 @@ export async function runNightlyWatch(
   rootDir: string,
   store: EvidenceStore,
   ai: OpenRouterConnectorClient,
-  options: { fetchImpl?: FetchLike; hooks?: OptionalPartnerHooks; maxServices?: number; triggerSource?: TriggerSource } = {}
+  options: {
+    fetchImpl?: FetchLike;
+    hooks?: OptionalPartnerHooks;
+    maxServices?: number;
+    triggerSource?: TriggerSource;
+  } = {},
 ): Promise<RunSummary> {
   const startedAt = new Date().toISOString();
   const triggerSource: TriggerSource = options.triggerSource ?? "cli";
   const defaultServices = loadDefaultServices(rootDir);
   const watchlist = await store.readWatchlist(defaultServices);
   const redLines = await store.readRedLines();
-  const targets = options.maxServices ? watchlist.slice(0, options.maxServices) : watchlist;
+  const targets = options.maxServices
+    ? watchlist.slice(0, options.maxServices)
+    : watchlist;
 
   let snapshotsSaved = 0;
   let documentsChecked = 0;
@@ -293,7 +327,7 @@ export async function runNightlyWatch(
       documentsChecked += 1;
       const fetched = await fetchServicePolicy(svc, doc.type, {
         fetchImpl: options.fetchImpl,
-        allowOtaFallback: true
+        allowOtaFallback: true,
       });
       if (fetched.status !== "ok" || !fetched.snapshot) {
         failures.push({
@@ -301,7 +335,7 @@ export async function runNightlyWatch(
           serviceName: svc.name,
           docType: doc.type,
           url: doc.url,
-          reason: fetched.reason ?? `Fetch failed (${fetched.status})`
+          reason: fetched.reason ?? `Fetch failed (${fetched.status})`,
         });
         continue;
       }
@@ -325,23 +359,30 @@ export async function runNightlyWatch(
 
       if (!previous) continue;
 
-      const injection = scanForPromptInjection(current.cleanText, current.hiddenSegments ?? []);
-      const diff = computePolicyDiff(previous.cleanText, injection.sanitizedText);
+      const injection = scanForPromptInjection(
+        current.cleanText,
+        current.hiddenSegments ?? [],
+      );
+      const diff = computePolicyDiff(
+        previous.cleanText,
+        injection.sanitizedText,
+      );
       if (!diff.hasChanges) {
         unchangedCount += 1;
         continue;
       }
 
-      const grade = gradePolicyDiff(diff, redLines);
+      const ruleGrade = gradePolicyDiff(diff, redLines);
       const addedLines = diff.hunks.flatMap((h) => h.added);
       const explained = await ai.explainChange({
         diffHash: diff.diffHash,
         serviceName: svc.name,
         docType: doc.type,
-        grade,
+        grade: ruleGrade,
         removedLines: diff.hunks.flatMap((h) => h.removed),
-        addedLines
+        addedLines,
       });
+      const grade = applyVerifiedVerdict(ruleGrade, explained);
 
       let optOut = undefined;
       let boxOptOutPath = undefined;
@@ -353,7 +394,7 @@ export async function runNightlyWatch(
           effectiveDate: current.effectiveDate,
           sourceUrl: current.url,
           evidenceSha256: current.sha256,
-          quotedClause: addedLines.join("\n")
+          quotedClause: addedLines.join("\n"),
         });
         if (candidate.available) {
           optOut = candidate;
@@ -383,7 +424,7 @@ export async function runNightlyWatch(
         explanation: explained.text,
         explanationSource: explained.source,
         boxSnapshotPath: current.boxPath,
-        boxOptOutPath
+        boxOptOutPath,
       };
 
       record.boxDiffPath = await store.saveDiffBundle(record);
@@ -395,7 +436,9 @@ export async function runNightlyWatch(
   const allChanges = await store.listChanges();
   const digest = buildWeeklyDigest(allChanges);
   const audioBuffer = options.hooks?.generateAudioBriefing
-    ? await options.hooks.generateAudioBriefing(buildAudioBriefingScript(digest, allChanges))
+    ? await options.hooks.generateAudioBriefing(
+        buildAudioBriefingScript(digest, allChanges),
+      )
     : null;
   const savedDigest = await store.saveDigest(digest, audioBuffer ?? undefined);
   digest.boxPath = savedDigest.markdownPath;
@@ -414,7 +457,7 @@ export async function runNightlyWatch(
     unchangedCount,
     changesDetected: newChanges.length,
     boxUploads,
-    failures
+    failures,
   };
   await store.saveRunLog(runLog);
 
@@ -427,6 +470,6 @@ export async function runNightlyWatch(
     blockedWithOtaFallback,
     runLog,
     digest,
-    changes: newChanges
+    changes: newChanges,
   };
 }
