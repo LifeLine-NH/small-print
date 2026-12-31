@@ -10,7 +10,10 @@ import type {
   ChangeRecord,
   DigestRecord,
   PolicySnapshot,
-  ServiceSpec
+  RunFailure,
+  RunLogEntry,
+  ServiceSpec,
+  TriggerSource
 } from "../core/types.js";
 import type { EvidenceStore } from "../connectors/box.js";
 import type { OpenRouterConnectorClient } from "../connectors/openrouter.js";
@@ -32,6 +35,7 @@ export interface RunSummary {
   blockedWithOtaFallback: number;
   uncoveredServices?: string[];
   rejectedChanges?: Array<{ serviceId: string; reason: string }>;
+  runLog: RunLogEntry;
   digest: DigestRecord;
   changes: ChangeRecord[];
 }
@@ -50,8 +54,10 @@ export async function syncRealOtaHistory(
   rootDir: string,
   store: EvidenceStore,
   ai: OpenRouterConnectorClient,
-  options: { fetchImpl?: FetchLike; hooks?: OptionalPartnerHooks; maxChanges?: number } = {}
+  options: { fetchImpl?: FetchLike; hooks?: OptionalPartnerHooks; maxChanges?: number; triggerSource?: TriggerSource } = {}
 ): Promise<RunSummary> {
+  const startedAt = new Date().toISOString();
+  const triggerSource: TriggerSource = options.triggerSource ?? "manual_ui";
   const defaultServices = loadDefaultServices(rootDir);
   const watchlist = await store.readWatchlist(defaultServices);
   const redLines = await store.readRedLines();
@@ -60,6 +66,10 @@ export async function syncRealOtaHistory(
   const covered = watchlist.filter((s) => Boolean(s.otaRepo));
 
   let snapshotsSaved = 0;
+  let documentsChecked = 0;
+  let succeededCount = 0;
+  let boxUploads = 0;
+  const failures: RunFailure[] = [];
   const changes: ChangeRecord[] = [];
   const rejectedChanges: Array<{ serviceId: string; reason: string }> = [];
   const maxChanges = options.maxChanges ?? 6;
@@ -70,10 +80,21 @@ export async function syncRealOtaHistory(
     for (const doc of svc.documents) {
       if (changes.length >= maxChanges) break;
       if (!doc.otaPath) continue;
+      documentsChecked += 1;
 
       const pair = await fetchRealOtaCommitPair(svc, doc.type, { fetchImpl: options.fetchImpl });
-      if (!pair) continue;
+      if (!pair) {
+        failures.push({
+          serviceId: svc.id,
+          serviceName: svc.name,
+          docType: doc.type,
+          url: doc.url,
+          reason: `Could not fetch two distinct commits from ${svc.otaRepo}/${doc.otaPath}`
+        });
+        continue;
+      }
 
+      succeededCount += 1;
       const diff = computePolicyDiff(pair.previousRawText, pair.currentRawText);
       if (!diff.hasChanges) continue;
 
@@ -88,6 +109,13 @@ export async function syncRealOtaHistory(
 
       if (!validation.valid) {
         rejectedChanges.push({ serviceId: svc.id, reason: validation.reason ?? "Quote validation failed" });
+        failures.push({
+          serviceId: svc.id,
+          serviceName: svc.name,
+          docType: doc.type,
+          url: doc.url,
+          reason: validation.reason ?? "Quote validation failed"
+        });
         continue;
       }
 
@@ -108,6 +136,7 @@ export async function syncRealOtaHistory(
       };
       prevSnap.boxPath = await store.saveSnapshot(prevSnap);
       snapshotsSaved += 1;
+      boxUploads += 1;
 
       const currSnap: PolicySnapshot = {
         serviceId: svc.id,
@@ -125,6 +154,7 @@ export async function syncRealOtaHistory(
       };
       currSnap.boxPath = await store.saveSnapshot(currSnap);
       snapshotsSaved += 1;
+      boxUploads += 1;
       if (options.hooks?.indexSnapshot) await options.hooks.indexSnapshot(currSnap);
 
       const injection = scanForPromptInjection(pair.currentRawText, []);
@@ -148,13 +178,13 @@ export async function syncRealOtaHistory(
           effectiveDate: pair.effectiveDate,
           sourceUrl: pair.sourceUrl,
           evidenceSha256: pair.currentSha256,
-          quotedClause: grade.keyAddedQuote ?? addedLines[0] ?? "",
-          fullText: addedLines.join("\n")
+          quotedClause: addedLines.join("\n")
         });
         if (candidate.available) {
           optOut = candidate;
           boxOptOutPath = await store.saveOptOutLetter(optOut);
           optOut.boxPath = boxOptOutPath;
+          boxUploads += 1;
         }
       }
 
@@ -186,6 +216,7 @@ export async function syncRealOtaHistory(
       };
 
       record.boxDiffPath = await store.saveDiffBundle(record);
+      boxUploads += 1;
       changes.push(record);
     }
   }
@@ -198,6 +229,23 @@ export async function syncRealOtaHistory(
   const savedDigest = await store.saveDigest(digest, audioBuffer ?? undefined);
   digest.boxPath = savedDigest.markdownPath;
   digest.audioBoxPath = savedDigest.audioPath;
+  boxUploads += audioBuffer ? 2 : 1;
+
+  const runLog: RunLogEntry = {
+    id: `run-${Date.now()}`,
+    mode: "ota_history",
+    triggerSource,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    servicesChecked: covered.length,
+    documentsChecked,
+    succeededCount,
+    unchangedCount: Math.max(0, succeededCount - changes.length),
+    changesDetected: changes.length,
+    boxUploads,
+    failures
+  };
+  await store.saveRunLog(runLog);
 
   return {
     mode: "ota_history",
@@ -208,47 +256,69 @@ export async function syncRealOtaHistory(
     blockedWithOtaFallback: 0,
     uncoveredServices,
     rejectedChanges,
+    runLog,
     digest,
     changes
   };
 }
 
 /**
- * Executes the full 8-step nightly watch run across all watched services.
+ * Executes the full nightly watch run across all watched services.
+ * Records every fetch failure explicitly so a failed fetch NEVER reads as "no change".
  */
 export async function runNightlyWatch(
   rootDir: string,
   store: EvidenceStore,
   ai: OpenRouterConnectorClient,
-  options: { fetchImpl?: FetchLike; hooks?: OptionalPartnerHooks; maxServices?: number } = {}
+  options: { fetchImpl?: FetchLike; hooks?: OptionalPartnerHooks; maxServices?: number; triggerSource?: TriggerSource } = {}
 ): Promise<RunSummary> {
+  const startedAt = new Date().toISOString();
+  const triggerSource: TriggerSource = options.triggerSource ?? "cli";
   const defaultServices = loadDefaultServices(rootDir);
   const watchlist = await store.readWatchlist(defaultServices);
   const redLines = await store.readRedLines();
   const targets = options.maxServices ? watchlist.slice(0, options.maxServices) : watchlist;
 
   let snapshotsSaved = 0;
+  let documentsChecked = 0;
+  let succeededCount = 0;
+  let unchangedCount = 0;
+  let boxUploads = 0;
   let blockedWithOtaFallback = 0;
+  const failures: RunFailure[] = [];
   const newChanges: ChangeRecord[] = [];
 
   for (const svc of targets) {
     for (const doc of svc.documents) {
+      documentsChecked += 1;
       const fetched = await fetchServicePolicy(svc, doc.type, {
         fetchImpl: options.fetchImpl,
         allowOtaFallback: true
       });
-      if (fetched.status !== "ok" || !fetched.snapshot) continue;
+      if (fetched.status !== "ok" || !fetched.snapshot) {
+        failures.push({
+          serviceId: svc.id,
+          serviceName: svc.name,
+          docType: doc.type,
+          url: doc.url,
+          reason: fetched.reason ?? `Fetch failed (${fetched.status})`
+        });
+        continue;
+      }
+      succeededCount += 1;
       if (fetched.fallbackUsed) blockedWithOtaFallback += 1;
 
       const current = fetched.snapshot;
       const previous = await store.getLatestSnapshot(svc.id, doc.type);
 
       if (previous && previous.sha256 === current.sha256) {
-        continue; // Unchanged — stop here
+        unchangedCount += 1;
+        continue;
       }
 
       current.boxPath = await store.saveSnapshot(current);
       snapshotsSaved += 1;
+      boxUploads += 1;
       if (options.hooks?.indexSnapshot) {
         await options.hooks.indexSnapshot(current);
       }
@@ -257,33 +327,40 @@ export async function runNightlyWatch(
 
       const injection = scanForPromptInjection(current.cleanText, current.hiddenSegments ?? []);
       const diff = computePolicyDiff(previous.cleanText, injection.sanitizedText);
-      if (!diff.hasChanges) continue;
+      if (!diff.hasChanges) {
+        unchangedCount += 1;
+        continue;
+      }
 
       const grade = gradePolicyDiff(diff, redLines);
+      const addedLines = diff.hunks.flatMap((h) => h.added);
       const explained = await ai.explainChange({
         diffHash: diff.diffHash,
         serviceName: svc.name,
         docType: doc.type,
         grade,
         removedLines: diff.hunks.flatMap((h) => h.removed),
-        addedLines: diff.hunks.flatMap((h) => h.added)
+        addedLines
       });
 
       let optOut = undefined;
       let boxOptOutPath = undefined;
       if (grade.grade === "worse") {
-        optOut = buildOptOutAction({
+        const candidate = buildOptOutAction({
           serviceId: svc.id,
           serviceName: svc.name,
           docType: doc.type,
           effectiveDate: current.effectiveDate,
           sourceUrl: current.url,
           evidenceSha256: current.sha256,
-          quotedClause: grade.keyAddedQuote ?? diff.hunks[0]?.added[0] ?? "",
-          fullText: injection.sanitizedText
+          quotedClause: addedLines.join("\n")
         });
-        boxOptOutPath = await store.saveOptOutLetter(optOut);
-        optOut.boxPath = boxOptOutPath;
+        if (candidate.available) {
+          optOut = candidate;
+          boxOptOutPath = await store.saveOptOutLetter(optOut);
+          optOut.boxPath = boxOptOutPath;
+          boxUploads += 1;
+        }
       }
 
       const record: ChangeRecord = {
@@ -310,6 +387,7 @@ export async function runNightlyWatch(
       };
 
       record.boxDiffPath = await store.saveDiffBundle(record);
+      boxUploads += 1;
       newChanges.push(record);
     }
   }
@@ -322,6 +400,23 @@ export async function runNightlyWatch(
   const savedDigest = await store.saveDigest(digest, audioBuffer ?? undefined);
   digest.boxPath = savedDigest.markdownPath;
   digest.audioBoxPath = savedDigest.audioPath;
+  boxUploads += audioBuffer ? 2 : 1;
+
+  const runLog: RunLogEntry = {
+    id: `run-${Date.now()}`,
+    mode: "live_watch",
+    triggerSource,
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    servicesChecked: targets.length,
+    documentsChecked,
+    succeededCount,
+    unchangedCount,
+    changesDetected: newChanges.length,
+    boxUploads,
+    failures
+  };
+  await store.saveRunLog(runLog);
 
   return {
     mode: "live_watch",
@@ -330,6 +425,7 @@ export async function runNightlyWatch(
     changesDetected: newChanges.length,
     worseAlerts: newChanges.filter((c) => c.grade.grade === "worse").length,
     blockedWithOtaFallback,
+    runLog,
     digest,
     changes: newChanges
   };

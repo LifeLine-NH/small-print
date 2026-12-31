@@ -1,9 +1,10 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { answerPolicyQuestion, type SemanticRetriever } from "../agent/qa.js";
-import { loadDefaultServices, runNightlyWatch, type OptionalPartnerHooks } from "../agent/runner.js";
+import { loadDefaultServices, runNightlyWatch, syncRealOtaHistory, type OptionalPartnerHooks } from "../agent/runner.js";
 import { createEvidenceStore, type EvidenceStore } from "../connectors/box.js";
 import { OpenRouterConnectorClient } from "../connectors/openrouter.js";
 import { sha256Hex } from "../core/hash.js";
@@ -15,6 +16,14 @@ export interface AppDependencies {
   ai?: OpenRouterConnectorClient;
   semanticRetriever?: SemanticRetriever;
   partnerHooks?: OptionalPartnerHooks;
+  cronSecret?: string;
+}
+
+function timingSafeEquals(a: string, b: string): boolean {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
 }
 
 export function createApp(deps: AppDependencies): Hono {
@@ -40,19 +49,26 @@ export function createApp(deps: AppDependencies): Hono {
     const changes = await store.listChanges();
     const redLines = await store.readRedLines();
     const digest = await store.getLatestDigest();
+    const latestRun = await store.getLatestRunLog();
     const envAudit = auditSpriteEnvironment();
+
+    // Count ONLY services that have at least one successfully stored version
+    const storedServiceIds = new Set(snapshots.map((s) => s.serviceId));
 
     return c.json({
       storageMode: store.mode,
-      watchedServicesCount: watchlist.length,
+      configuredServicesCount: watchlist.length,
+      storedServicesCount: storedServiceIds.size,
       storedSnapshotsCount: snapshots.length,
       changesCount: changes.length,
       worseCount: changes.filter((ch) => ch.grade.grade === "worse").length,
       betterCount: changes.filter((ch) => ch.grade.grade === "better").length,
       needsReviewCount: changes.filter((ch) => ch.grade.grade === "needs_review").length,
       optOutLettersCount: changes.filter((ch) => Boolean(ch.optOut?.available)).length,
+      uncoveredOtaServices: watchlist.filter((s) => !s.otaRepo).map((s) => s.name),
       redLines,
       latestDigest: digest,
+      latestRun,
       envAudit
     });
   });
@@ -169,13 +185,53 @@ export function createApp(deps: AppDependencies): Hono {
     return c.json({ envAudit, injectionAlerts });
   });
 
+  app.get("/api/runs/latest", async (c) => {
+    const latestRun = await store.getLatestRunLog();
+    const runs = await store.listRunLogs();
+    return c.json({ latestRun, recentRuns: runs.slice(0, 10) });
+  });
+
+  app.post("/api/cron/run", async (c) => {
+    const expectedSecret = deps.cronSecret ?? process.env.CRON_SECRET ?? "";
+    if (!expectedSecret) {
+      return c.json({ error: "CRON_SECRET is not configured on this Sprite." }, 503);
+    }
+    const authHeader = c.req.header("authorization") ?? "";
+    const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+    const headerSecret = c.req.header("x-cron-secret") ?? "";
+    const provided = bearer || headerSecret;
+
+    if (!provided || !timingSafeEquals(provided, expectedSecret)) {
+      return c.json({ error: "Unauthorized" }, 401);
+    }
+
+    if (runInFlight) {
+      return c.json({ error: "A run is already in progress." }, 409);
+    }
+    runInFlight = true;
+    try {
+      const body = (await c.req.json().catch(() => ({}))) as { mode?: "ota_history" | "live_watch" };
+      const summary =
+        body.mode === "ota_history"
+          ? await syncRealOtaHistory(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "http_cron" })
+          : await runNightlyWatch(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "http_cron" });
+      return c.json({ ok: true, runLog: summary.runLog });
+    } finally {
+      runInFlight = false;
+    }
+  });
+
   app.post("/api/run", async (c) => {
     if (runInFlight) {
       return c.json({ error: "A run is already in progress. Please wait." }, 409);
     }
     runInFlight = true;
     try {
-      const summary = await runNightlyWatch(rootDir, store, ai, { hooks: deps.partnerHooks });
+      const body = (await c.req.json().catch(() => ({}))) as { mode?: "ota_history" | "live_watch" };
+      const summary =
+        body.mode === "live_watch"
+          ? await runNightlyWatch(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "manual_ui" })
+          : await syncRealOtaHistory(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "manual_ui" });
       return c.json({ ok: true, summary });
     } finally {
       runInFlight = false;

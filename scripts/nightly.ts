@@ -18,7 +18,9 @@ async function main(): Promise<void> {
     generateAudioBriefing: deepgram.enabled ? (script: string) => deepgram.synthesizeBriefingMp3(script) : undefined
   };
 
-  const summary = await runNightlyWatch(rootDir, store, ai, { hooks });
+  const triggerSource =
+    (process.env.TRIGGER_SOURCE as "sprite_automation" | "http_cron" | "manual_ui" | "cli" | undefined) ?? "cli";
+  const summary = await runNightlyWatch(rootDir, store, ai, { hooks, triggerSource });
 
   console.log(JSON.stringify({
     mode: summary.mode,

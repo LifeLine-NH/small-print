@@ -178,3 +178,28 @@ export interface QAResponse {
   citations: QACitation[];
   disclaimer: string;
 }
+
+export type TriggerSource = "sprite_automation" | "http_cron" | "manual_ui" | "cli";
+
+export interface RunFailure {
+  serviceId: string;
+  serviceName: string;
+  docType: PolicyDocType;
+  url: string;
+  reason: string;
+}
+
+export interface RunLogEntry {
+  id: string;
+  mode: "live_watch" | "ota_history";
+  triggerSource: TriggerSource;
+  startedAt: string;
+  finishedAt: string;
+  servicesChecked: number;
+  documentsChecked: number;
+  succeededCount: number;
+  unchangedCount: number;
+  changesDetected: number;
+  boxUploads: number;
+  failures: RunFailure[];
+}

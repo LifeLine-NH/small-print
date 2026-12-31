@@ -8,6 +8,7 @@ import type {
   PolicyDocType,
   PolicySnapshot,
   RedLinesConfig,
+  RunLogEntry,
   ServiceSpec
 } from "../core/types.js";
 import type { FetchLike } from "../sources/fetcher.js";
@@ -25,6 +26,9 @@ export interface EvidenceStore {
   listSnapshots(serviceId?: string): Promise<PolicySnapshot[]>;
   listChanges(serviceId?: string): Promise<ChangeRecord[]>;
   getLatestDigest(): Promise<DigestRecord | null>;
+  saveRunLog(entry: RunLogEntry): Promise<string>;
+  getLatestRunLog(): Promise<RunLogEntry | null>;
+  listRunLogs(): Promise<RunLogEntry[]>;
   readStoredFile(relativePath: string): Promise<string | null>;
 }
 
@@ -228,6 +232,27 @@ export class LocalFakeBoxStore implements EvidenceStore {
     return JSON.parse(fs.readFileSync(path.join(dir, files[files.length - 1]), "utf8")) as DigestRecord;
   }
 
+  async saveRunLog(entry: RunLogEntry): Promise<string> {
+    const existing = await this.listRunLogs();
+    const updated = [entry, ...existing].slice(0, 50);
+    return this.writeFile("SmallPrint/runs/run-log.json", JSON.stringify(updated, null, 2));
+  }
+
+  async listRunLogs(): Promise<RunLogEntry[]> {
+    const target = this.fullPath("SmallPrint/runs/run-log.json");
+    if (!fs.existsSync(target)) return [];
+    try {
+      return JSON.parse(fs.readFileSync(target, "utf8")) as RunLogEntry[];
+    } catch {
+      return [];
+    }
+  }
+
+  async getLatestRunLog(): Promise<RunLogEntry | null> {
+    const logs = await this.listRunLogs();
+    return logs[0] ?? null;
+  }
+
   async readStoredFile(relativePath: string): Promise<string | null> {
     const target = this.fullPath(relativePath);
     if (!fs.existsSync(target)) return null;
@@ -398,6 +423,23 @@ export class BoxConnectorStore implements EvidenceStore {
 
   async getLatestDigest(): Promise<DigestRecord | null> {
     return this.localCache.getLatestDigest();
+  }
+
+  async saveRunLog(entry: RunLogEntry): Promise<string> {
+    const localPath = await this.localCache.saveRunLog(entry);
+    const content = await this.localCache.readStoredFile(localPath);
+    if (content) {
+      await this.uploadFile("SmallPrint/runs/run-log.json", content);
+    }
+    return localPath;
+  }
+
+  async listRunLogs(): Promise<RunLogEntry[]> {
+    return this.localCache.listRunLogs();
+  }
+
+  async getLatestRunLog(): Promise<RunLogEntry | null> {
+    return this.localCache.getLatestRunLog();
   }
 
   async readStoredFile(relativePath: string): Promise<string | null> {
