@@ -61,7 +61,7 @@ export const AskAgent: React.FC = () => {
     <section className="max-w-4xl mx-auto space-y-6">
       <div className="bg-white border border-[#E5E3DD] rounded-2xl shadow-[0_1px_2px_rgba(17,19,24,0.04)] p-6 space-y-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-[#3730A3] text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 text-[#17181C] text-xs font-semibold">
             <MessageSquareText className="w-4 h-4" />
             Grounded Policy Search
           </div>
@@ -85,12 +85,12 @@ export const AskAgent: React.FC = () => {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask a question about your stored Terms or Privacy Policies…"
-            className="flex-1 rounded-xl border border-[#D8D5CD] bg-[#FAF9F6] px-4 py-3 text-sm text-[#141519] placeholder:text-[#8A8D95] focus:bg-white focus:border-[#3730A3] transition"
+            className="flex-1 rounded-xl border border-[#D8D5CD] bg-[#EEF0F3] px-4 py-3 text-sm text-[#141519] placeholder:text-[#8A8D95] focus:bg-white focus:border-[#17181C] transition"
           />
           <button
             type="submit"
             disabled={loading || !question.trim()}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#3730A3] text-white text-sm font-medium hover:bg-[#312E81] disabled:opacity-50 transition cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#17181C] text-white text-sm font-medium hover:bg-[#2E3036] disabled:opacity-50 transition cursor-pointer shrink-0"
           >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             {loading ? "Searching…" : "Ask Policies"}
@@ -105,7 +105,7 @@ export const AskAgent: React.FC = () => {
                 key={s}
                 type="button"
                 onClick={() => void submitQuestion(s)}
-                className="text-xs px-3 py-1.5 rounded-full bg-[#FAF9F6] border border-[#E5E3DD] hover:border-[#3730A3]/40 hover:bg-[#EEF2FF]/50 text-[#141519] transition cursor-pointer"
+                className="text-xs px-3 py-1.5 rounded-full bg-[#EEF0F3] border border-[#E5E3DD] hover:border-[#17181C]/40 hover:bg-[#F1F2F4]/50 text-[#141519] transition cursor-pointer"
               >
                 {s}
               </button>
@@ -153,7 +153,7 @@ export const AskAgent: React.FC = () => {
                   {item.citations.map((c, cIdx) => (
                     <div
                       key={cIdx}
-                      className="rounded-xl border border-[#ECEAE4] bg-[#FAF9F6] p-4 space-y-2"
+                      className="rounded-xl border border-[#ECEAE4] bg-[#EEF0F3] p-4 space-y-2"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
@@ -172,12 +172,12 @@ export const AskAgent: React.FC = () => {
                           href={c.commitUrl ?? c.sourceUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#3730A3] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#17181C] hover:underline"
                         >
                           View source <ArrowUpRight className="w-3.5 h-3.5" />
                         </a>
                       </div>
-                      <blockquote className="font-mono-code text-xs leading-relaxed text-[#141519] bg-white border-l-[3px] border-[#3730A3] px-3 py-2 rounded-r">
+                      <blockquote className="font-mono-code text-xs leading-relaxed text-[#141519] bg-white border-l-[3px] border-[#17181C] px-3 py-2 rounded-r">
                         “{c.quote}”
                       </blockquote>
                       <div className="text-[11px] font-mono-code text-[#6B6E76]">

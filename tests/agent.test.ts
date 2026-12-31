@@ -20,7 +20,17 @@ describe("Phase 5: cached OpenRouter AI, quoted Q&A, digest, and nightly runner"
       fetchCalls += 1;
       return new Response(
         JSON.stringify({
-          choices: [{ message: { content: "Spotify now retains voice clips to train AI models. Review your privacy settings." } }]
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: "Spotify now retains voice clips to train AI models. Review your privacy settings.",
+                  verdict: "worse",
+                  quote: "Retains voice recordings to train AI models."
+                })
+              }
+            }
+          ]
         }),
         { status: 200 }
       );
@@ -62,7 +72,7 @@ describe("Phase 5: cached OpenRouter AI, quoted Q&A, digest, and nightly runner"
     // Different diffHash after budget=1 is exhausted -> deterministic fallback
     const third = await ai.explainChange({ ...input, diffHash: "zzz99999" });
     expect(third.source).toBe("deterministic_fallback");
-    expect(third.text).toContain("WORSE");
+    expect(third.text).toContain("worse for you");
     expect(fetchCalls).toBe(1);
   });
 

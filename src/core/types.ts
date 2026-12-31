@@ -9,7 +9,7 @@ export type PolicyTopic =
   | "account_deletion"
   | "price";
 
-export type ChangeGrade = "worse" | "better" | "needs_review";
+export type ChangeGrade = "worse" | "better" | "minor" | "needs_review";
 
 export type SourceType = "live" | "ota_fallback" | "ota_replay" | "fixture";
 
@@ -72,6 +72,8 @@ export interface DiffResult {
   removedCount: number;
   hunks: DiffHunk[];
   topics: PolicyTopic[];
+  /** Edits hidden because only dates, links, formatting or repeated words changed. */
+  cosmeticCount?: number;
 }
 
 export interface RedLinesConfig {
@@ -91,6 +93,8 @@ export interface GradeResult {
   redLineMatches: string[];
   keyRemovedQuote?: string;
   keyAddedQuote?: string;
+  /** "model_verified" when the verdict came from the model and its quote matched the change word for word. */
+  source?: "rules" | "model_verified";
 }
 
 export interface InjectionAlert {

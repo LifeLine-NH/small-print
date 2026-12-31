@@ -85,7 +85,8 @@ export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): Gr
   if (redLineTriggered && score <= 0) {
     grade = "worse";
     if (score === 0) score = -2;
-    reasons.push(`Escalated by your personal my-red-lines.md (${redLineMatches.join("; ")}).`);
+    const cares = redLineMatches.map((m) => m.replace(/^CRITICAL topic matched: /, "").replace(/^Keyword matched: /, ""));
+    reasons.push(`It touches something you said you care about: ${cares.join(", ")}.`);
   } else if (score < 0) {
     grade = "worse";
   } else if (score > 0) {
@@ -104,5 +105,25 @@ export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): Gr
     redLineMatches,
     keyRemovedQuote: nonDateRemoved[0] ?? diff.hunks[0]?.removed[0],
     keyAddedQuote: nonDateAdded[0] ?? diff.hunks[0]?.added[0]
+  };
+}
+
+/** Replaces the rule grade with the model's verdict once its quote has been matched to the change. */
+export function applyVerifiedVerdict(
+  grade: GradeResult,
+  judged: { verdict?: Exclude<ChangeGrade, "needs_review">; quote?: string; quoteSide?: "added" | "removed" }
+): GradeResult {
+  if (!judged.verdict || !judged.quote) return { ...grade, source: "rules" };
+  const score = judged.verdict === "worse" ? Math.min(grade.score, -2) : judged.verdict === "better" ? Math.max(grade.score, 2) : 0;
+  return {
+    ...grade,
+    grade: judged.verdict,
+    score,
+    source: "model_verified",
+    reasons: [
+      `Model verdict ${judged.verdict.toUpperCase()}, backed by a quote found word for word in the ${judged.quoteSide} lines.`,
+      ...grade.reasons.filter((r) => !r.startsWith("No clear WORSE or BETTER rule"))
+    ],
+    ...(judged.quoteSide === "added" ? { keyAddedQuote: judged.quote } : { keyRemovedQuote: judged.quote })
   };
 }

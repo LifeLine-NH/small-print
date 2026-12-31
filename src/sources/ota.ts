@@ -253,6 +253,77 @@ export async function fetchRealOtaCommitPair(
 }
 
 /**
+ * Walks back through up to `maxCommits` real commits of one document and returns
+ * the newest `maxChanges` consecutive pairs whose difference is more than cosmetic.
+ */
+export async function fetchRealOtaHistory(
+  service: ServiceSpec,
+  docType: PolicyDocType,
+  options: { fetchImpl?: FetchLike; githubApiBase?: string; maxCommits?: number; maxChanges?: number } = {}
+): Promise<RealOtaVersionPair[]> {
+  const doc = service.documents.find((d) => d.type === docType);
+  if (!service.otaRepo || !doc?.otaPath) return [];
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const apiBase = (options.githubApiBase ?? getGithubApiBase()).replace(/\/+$/, "");
+  const maxCommits = options.maxCommits ?? 12;
+  const maxChanges = options.maxChanges ?? 3;
+  const res = await fetchImpl(
+    `${apiBase}/repos/${service.otaRepo}/commits?path=${encodeURIComponent(doc.otaPath)}&per_page=${maxCommits}`,
+    { headers: { Accept: "application/vnd.github+json", "User-Agent": "SmallPrintAgent/0.1 (OpenTermsArchive)" } }
+  );
+  if (!res.ok) return [];
+  const commits = (await res.json()) as Array<{
+    sha: string;
+    html_url?: string;
+    commit: { committer?: { date?: string }; author?: { date?: string } };
+  }>;
+  if (!Array.isArray(commits) || commits.length < 2) return [];
+
+  const textCache = new Map<string, string | null>();
+  const load = async (sha: string): Promise<string | null> => {
+    if (textCache.has(sha)) return textCache.get(sha)!;
+    const r = await fetchImpl(
+      `https://raw.githubusercontent.com/${service.otaRepo}/${sha}/${encodeRepoPath(doc.otaPath!)}`,
+      { headers: { "User-Agent": "SmallPrintAgent/0.1" } }
+    );
+    const text = r.ok ? await r.text() : null;
+    textCache.set(sha, text);
+    return text;
+  };
+  const dateOf = (c: (typeof commits)[number]) => (c.commit.committer?.date ?? c.commit.author?.date ?? "").slice(0, 10);
+  const urlOf = (c: (typeof commits)[number]) => c.html_url ?? `https://github.com/${service.otaRepo}/commit/${c.sha}`;
+
+  const pairs: RealOtaVersionPair[] = [];
+  for (let i = 0; i + 1 < commits.length && pairs.length < maxChanges; i += 1) {
+    const newCommit = commits[i];
+    const oldCommit = commits[i + 1];
+    const [currentRawText, previousRawText] = [await load(newCommit.sha), await load(oldCommit.sha)];
+    if (currentRawText == null || previousRawText == null) continue;
+    if (!computePolicyDiff(previousRawText, currentRawText).hasChanges) continue;
+    pairs.push({
+      serviceId: service.id,
+      serviceName: service.name,
+      docType,
+      sourceUrl: doc.url,
+      otaRepo: service.otaRepo,
+      otaPath: doc.otaPath,
+      oldCommitSha: oldCommit.sha,
+      newCommitSha: newCommit.sha,
+      oldCommitUrl: urlOf(oldCommit),
+      newCommitUrl: urlOf(newCommit),
+      previousDate: dateOf(oldCommit),
+      effectiveDate: dateOf(newCommit),
+      previousRawText,
+      currentRawText,
+      previousSha256: sha256Hex(previousRawText),
+      currentSha256: sha256Hex(currentRawText)
+    });
+  }
+  return pairs;
+}
+
+/**
  * Loads historical pairs from an explicit JSON file path (used strictly in tests).
  * Production code must NEVER load synthetic fixtures.
  */

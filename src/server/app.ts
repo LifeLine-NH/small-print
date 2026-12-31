@@ -1,3 +1,4 @@
+import { buildAudioBriefingScript } from "../agent/digest.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -17,6 +18,34 @@ export interface AppDependencies {
   semanticRetriever?: SemanticRetriever;
   partnerHooks?: OptionalPartnerHooks;
   cronSecret?: string;
+  /** Public runs allowed per window, and the window length. Defaults: 1 run per 3 hours. */
+  runLimit?: { maxRuns: number; windowHours: number; file?: string };
+}
+
+/** Rolling limit on public runs, kept on disk so a restart does not reset it. */
+export function createRunLimiter(opts: { maxRuns: number; windowHours: number; file: string }) {
+  const windowMs = opts.windowHours * 3600_000;
+  const read = (): number[] => {
+    try {
+      const list = JSON.parse(fs.readFileSync(opts.file, "utf8")) as number[];
+      return Array.isArray(list) ? list.filter((t) => typeof t === "number") : [];
+    } catch {
+      return [];
+    }
+  };
+  const recent = (now: number) => read().filter((t) => now - t < windowMs);
+  return {
+    status(now = Date.now()) {
+      const runs = recent(now).sort((a, b) => a - b);
+      const remaining = Math.max(0, opts.maxRuns - runs.length);
+      const nextRunAt = remaining > 0 ? null : new Date(runs[runs.length - opts.maxRuns] + windowMs).toISOString();
+      return { maxRuns: opts.maxRuns, windowHours: opts.windowHours, remaining, nextRunAt };
+    },
+    record(now = Date.now()) {
+      fs.mkdirSync(path.dirname(opts.file), { recursive: true });
+      fs.writeFileSync(opts.file, JSON.stringify([...recent(now), now]));
+    }
+  };
 }
 
 function timingSafeEquals(a: string, b: string): boolean {
@@ -32,6 +61,12 @@ export function createApp(deps: AppDependencies): Hono {
   const store = deps.store ?? createEvidenceStore();
   const ai = deps.ai ?? new OpenRouterConnectorClient();
   let runInFlight = false;
+  const limiter = createRunLimiter({
+    maxRuns: deps.runLimit?.maxRuns ?? Number.parseInt(process.env.PUBLIC_RUNS_PER_WINDOW ?? "1", 10),
+    windowHours: deps.runLimit?.windowHours ?? Number.parseFloat(process.env.PUBLIC_RUN_WINDOW_HOURS ?? "3"),
+    file:
+      deps.runLimit?.file ?? path.join(path.resolve(process.env.CACHE_DIR ?? ".smallprint-cache"), "public-runs.json")
+  });
 
   app.get("/health", (c) => {
     return c.json({
@@ -131,7 +166,25 @@ export function createApp(deps: AppDependencies): Hono {
 
   app.get("/api/digests/latest", async (c) => {
     const digest = await store.getLatestDigest();
-    return c.json({ digest });
+    if (!digest) return c.json({ digest: null });
+    const [changes, audio] = await Promise.all([store.listChanges(), store.readDigestAudio(digest.weekId)]);
+    return c.json({ digest, briefing: buildAudioBriefingScript(digest, changes), hasAudio: Boolean(audio) });
+  });
+
+  app.get("/api/digests/latest/markdown", async (c) => {
+    const digest = await store.getLatestDigest();
+    if (!digest) return c.json({ error: "No digest yet" }, 404);
+    return c.body(digest.markdown, 200, {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Content-Disposition": `attachment; filename="small-print-${digest.weekId}.md"`
+    });
+  });
+
+  app.get("/api/digests/latest/audio", async (c) => {
+    const digest = await store.getLatestDigest();
+    const audio = digest ? await store.readDigestAudio(digest.weekId) : null;
+    if (!audio) return c.json({ error: "No audio briefing yet" }, 404);
+    return c.body(new Uint8Array(audio), 200, { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" });
   });
 
   app.post("/api/ask", async (c) => {
@@ -221,10 +274,23 @@ export function createApp(deps: AppDependencies): Hono {
     }
   });
 
+  app.get("/api/run/status", (c) => c.json({ inFlight: runInFlight, ...limiter.status() }));
+
   app.post("/api/run", async (c) => {
     if (runInFlight) {
       return c.json({ error: "A run is already in progress. Please wait." }, 409);
     }
+    const limit = limiter.status();
+    if (limit.remaining === 0) {
+      return c.json(
+        {
+          error: `Public runs are limited to ${limit.maxRuns} every ${limit.windowHours} hours. The next one opens at ${limit.nextRunAt}.`,
+          ...limit
+        },
+        429
+      );
+    }
+    limiter.record();
     runInFlight = true;
     try {
       const body = (await c.req.json().catch(() => ({}))) as { mode?: "ota_history" | "live_watch" };

@@ -20,14 +20,19 @@ interface ChangeListProps {
 
 const BADGE_STYLE = {
   worse: {
-    pill: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
-    dot: "bg-[#DC2626]",
+    pill: "bg-[#FEF2F2] text-[#C62E24] border-[#FECACA]",
+    dot: "bg-[#C62E24]",
     label: "Worse"
   },
   better: {
-    pill: "bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]",
-    dot: "bg-[#16A34A]",
+    pill: "bg-[#EFF4FC] text-[#1D55B8] border-[#C3D4F0]",
+    dot: "bg-[#1D55B8]",
     label: "Better"
+  },
+  minor: {
+    pill: "bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]",
+    dot: "bg-[#A1A1AA]",
+    label: "Minor"
   },
   needs_review: {
     pill: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
@@ -52,11 +57,12 @@ export const ChangeList: React.FC<ChangeListProps> = ({
     all: allChanges.length,
     worse: allChanges.filter((c) => c.grade.grade === "worse").length,
     better: allChanges.filter((c) => c.grade.grade === "better").length,
-    needs_review: allChanges.filter((c) => c.grade.grade === "needs_review").length
+    needs_review: allChanges.filter((c) => c.grade.grade === "needs_review").length,
+    minor: allChanges.filter((c) => c.grade.grade === "minor").length
   };
 
   return (
-    <aside className="bg-white border border-[#E5E3DD] rounded-2xl shadow-[0_1px_2px_rgba(17,19,24,0.04)] overflow-hidden flex flex-col">
+    <aside className="bg-white border border-transparent rounded-md shadow-[0_1px_0_#D9DCE1] overflow-hidden flex flex-col">
       {/* Search + Sort controls */}
       <div className="p-3.5 border-b border-[#ECEAE4] space-y-2.5 bg-[#FDFCFA]">
         <div className="flex items-center gap-2">
@@ -68,7 +74,7 @@ export const ChangeList: React.FC<ChangeListProps> = ({
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder="Search services or clauses…"
               aria-label="Search policy changes"
-              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#E5E3DD] bg-white text-[#141519] placeholder:text-[#8A8D95] focus:border-[#3730A3] transition"
+              className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-[#E5E3DD] bg-white text-[#141519] placeholder:text-[#8A8D95] focus:border-[#17181C] transition"
             />
           </div>
           <div className="relative">
@@ -93,7 +99,8 @@ export const ChangeList: React.FC<ChangeListProps> = ({
               ["all", "All", counts.all],
               ["worse", "Worse", counts.worse],
               ["better", "Better", counts.better],
-              ["needs_review", "Needs Review", counts.needs_review]
+              ["needs_review", "Needs Review", counts.needs_review],
+              ["minor", "Minor", counts.minor]
             ] as const
           ).map(([id, label, count]) => {
             const active = gradeFilter === id;
@@ -104,7 +111,7 @@ export const ChangeList: React.FC<ChangeListProps> = ({
                 onClick={() => onFilterChange(id)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-medium border transition cursor-pointer num ${
                   active
-                    ? "bg-[#3730A3] text-white border-[#3730A3]"
+                    ? "bg-[#17181C] text-white border-[#17181C]"
                     : "bg-white text-[#5C5F66] border-[#E5E3DD] hover:border-[#C8C5BC] hover:text-[#141519]"
                 }`}
               >
@@ -146,8 +153,8 @@ export const ChangeList: React.FC<ChangeListProps> = ({
                 onClick={() => onSelect(ch.id)}
                 className={`w-full text-left px-3.5 py-3 transition flex items-start gap-3 cursor-pointer border-l-[3px] ${
                   selected
-                    ? "bg-[#EEF2FF]/65 border-l-[#3730A3]"
-                    : "bg-white hover:bg-[#FAF9F6] border-l-transparent"
+                    ? "bg-[#F1F2F4]/65 border-l-[#17181C]"
+                    : "bg-white hover:bg-[#EEF0F3] border-l-transparent"
                 }`}
               >
                 <ServiceIcon serviceId={ch.serviceId} serviceName={ch.serviceName} size="sm" />

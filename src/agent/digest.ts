@@ -74,7 +74,7 @@ export function buildWeeklyDigest(changes: ChangeRecord[], date: Date = new Date
 export function buildAudioBriefingScript(digest: DigestRecord, changes: ChangeRecord[]): string {
   const worse = changes.filter((c) => c.grade.grade === "worse");
   if (worse.length === 0) {
-    return `Small Print weekly briefing for ${digest.weekId}. Good news: none of your watched apps made unfavorable terms or privacy changes this week. All policy snapshots are archived in your Box locker.`;
+    return `Small Print weekly briefing for ${digest.weekId}. Good news: none of your watched apps made unfavorable terms or privacy changes this week. A copy of every policy is saved in your Box.`;
   }
   const topLines = worse.slice(0, 3).map((c) => {
     const optOutNote = c.optOut?.deadlineDate
@@ -82,5 +82,5 @@ export function buildAudioBriefingScript(digest: DigestRecord, changes: ChangeRe
       : "";
     return `${c.serviceName} changed its ${c.docType === "terms" ? "terms of service" : "privacy policy"} on ${c.effectiveDate}. ${c.grade.reasons[0] ?? ""}${optOutNote}`;
   });
-  return `Small Print briefing for ${digest.weekId}. ${worse.length} of your apps made changes graded worse for you. ${topLines.join(" ")} Check your Small Print dashboard for exact quotes and SHA-256 verified Box evidence.`;
+  return `Small Print briefing for ${digest.weekId}. ${worse.length} of your apps made changes graded worse for you. ${topLines.join(" ")} Open Small Print to read the exact quotes.`;
 }
