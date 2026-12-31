@@ -6,8 +6,15 @@ import type { OpenRouterConnectorClient } from "../connectors/openrouter.js";
 const STOPWORDS = new Set([
   "the", "and", "for", "with", "that", "this", "from", "your", "their", "about",
   "can", "does", "use", "using", "what", "which", "how", "are", "was", "were",
-  "have", "has", "will", "would", "into", "they", "them", "our", "you", "my"
+  "have", "has", "will", "would", "into", "they", "them", "our", "you", "my",
+  "apps", "app", "service", "services", "policy", "policies", "terms", "say", "says"
 ]);
+
+const KNOWN_SERVICES = [
+  "spotify", "dropbox", "notion", "figma", "github", "discord", "reddit", "openai",
+  "anthropic", "slack", "zoom", "adobe", "canva", "stripe", "linkedin", "substack",
+  "linear", "vercel", "cloudflare"
+];
 
 export type SemanticRetriever = (question: string, topK: number) => Promise<QACitation[] | null>;
 
@@ -19,11 +26,28 @@ function tokenize(text: string): string[] {
     .filter((w) => w.length >= 2 && !STOPWORDS.has(w));
 }
 
-function searchSnapshotsLocally(question: string, snapshots: PolicySnapshot[], topK = 4): QACitation[] {
+function detectMentionedServices(question: string, snapshots: PolicySnapshot[]): Set<string> {
   const qLower = question.toLowerCase();
-  const tokens = tokenize(question);
+  const mentioned = new Set<string>();
+  const candidates = new Set<string>([
+    ...KNOWN_SERVICES,
+    ...snapshots.map((s) => s.serviceId.toLowerCase()),
+    ...snapshots.map((s) => s.serviceName.toLowerCase())
+  ]);
+  for (const name of candidates) {
+    if (name.length >= 2 && new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(qLower)) {
+      mentioned.add(name);
+    }
+  }
+  return mentioned;
+}
 
-  // Deduplicate to latest snapshot per service + docType
+function searchSnapshotsLocally(question: string, snapshots: PolicySnapshot[], topK = 4): QACitation[] {
+  const mentioned = detectMentionedServices(question, snapshots);
+  const contentTokens = tokenize(question).filter((t) => !mentioned.has(t));
+  if (contentTokens.length === 0) return [];
+
+  // Deduplicate to latest stored snapshot per service + docType
   const latestMap = new Map<string, PolicySnapshot>();
   for (const snap of snapshots) {
     const k = `${snap.serviceId}:${snap.docType}`;
@@ -36,9 +60,13 @@ function searchSnapshotsLocally(question: string, snapshots: PolicySnapshot[], t
   const scored: QACitation[] = [];
 
   for (const snap of latestMap.values()) {
-    const serviceMentioned =
-      qLower.includes(snap.serviceId.toLowerCase()) ||
-      qLower.includes(snap.serviceName.toLowerCase());
+    // If the user explicitly asked about a specific service, NEVER answer using a different service
+    if (mentioned.size > 0) {
+      const matchesService =
+        mentioned.has(snap.serviceId.toLowerCase()) ||
+        mentioned.has(snap.serviceName.toLowerCase());
+      if (!matchesService) continue;
+    }
 
     const lines = snap.cleanText
       .split("\n")
@@ -47,26 +75,30 @@ function searchSnapshotsLocally(question: string, snapshots: PolicySnapshot[], t
 
     let bestLine = "";
     let bestScore = 0;
+    let bestMatches = 0;
 
     for (const line of lines) {
       const lower = line.toLowerCase();
-      let score = serviceMentioned ? 3 : 0;
-      for (const tok of tokens) {
-        if (lower.includes(tok)) score += 2;
+      let matchedTokens = 0;
+      let score = 0;
+      for (const tok of contentTokens) {
+        if (lower.includes(tok)) {
+          matchedTokens += 1;
+          score += 2;
+        }
       }
-      // Boost AI training & arbitration phrases when asked
-      if (qLower.includes("ai") && /\bai\b|train|generative|machine learning/i.test(lower)) score += 4;
-      if (qLower.includes("arbitration") && /arbitration|class action/i.test(lower)) score += 4;
-      if (qLower.includes("refund") && /refund|non-refundable/i.test(lower)) score += 4;
-      if (qLower.includes("voice") && /voice|audio/i.test(lower)) score += 4;
+      if (matchedTokens === 0) continue;
 
       if (score > bestScore) {
         bestScore = score;
+        bestMatches = matchedTokens;
         bestLine = line;
       }
     }
 
-    if (bestScore >= 3 && bestLine) {
+    // Require meaningful keyword support from the stored policy line itself
+    const minRequiredMatches = contentTokens.length >= 2 ? 2 : 1;
+    if (bestMatches >= minRequiredMatches && bestLine) {
       scored.push({
         serviceId: snap.serviceId,
         serviceName: snap.serviceName,
@@ -74,6 +106,7 @@ function searchSnapshotsLocally(question: string, snapshots: PolicySnapshot[], t
         effectiveDate: snap.effectiveDate,
         quote: bestLine,
         sourceUrl: snap.url,
+        commitUrl: snap.commitUrl,
         boxPath: snap.boxPath,
         sha256: snap.sha256,
         score: bestScore
@@ -85,8 +118,9 @@ function searchSnapshotsLocally(question: string, snapshots: PolicySnapshot[], t
 }
 
 /**
- * Answers natural-language questions across all stored policies with exact quotes & dates.
- * Uses Pinecone semantic retrieval if configured (Phase 7A), with seamless local fallback.
+ * Answers questions strictly from stored policy versions, always returning
+ * the verbatim quote, version date, and source/commit link.
+ * Returns "Not found in the stored policy" whenever nothing stored supports an answer.
  */
 export async function answerPolicyQuestion(
   question: string,
@@ -94,20 +128,37 @@ export async function answerPolicyQuestion(
   ai: OpenRouterConnectorClient,
   semanticRetriever?: SemanticRetriever
 ): Promise<QAResponse> {
-  const disclaimer = "Not legal advice. Always verify against the linked source and stored Box version.";
+  const disclaimer = "Not legal advice. Verify against the linked source and stored version.";
+  const snapshots = await store.listSnapshots();
+
+  if (snapshots.length === 0) {
+    return {
+      question,
+      answer: "Not found in the stored policy.",
+      source: "deterministic_fallback",
+      retrievalMode: "local",
+      citations: [],
+      disclaimer
+    };
+  }
+
   let retrievalMode: "pinecone" | "local" = "local";
   let citations: QACitation[] = [];
 
   if (semanticRetriever) {
     const semantic = await semanticRetriever(question, 4);
     if (semantic && semantic.length > 0) {
-      citations = semantic;
-      retrievalMode = "pinecone";
+      // Only accept semantic citations whose quote actually exists in a stored snapshot
+      const storedHashes = new Set(snapshots.map((s) => s.sha256));
+      const grounded = semantic.filter((c) => storedHashes.has(c.sha256));
+      if (grounded.length > 0) {
+        citations = grounded;
+        retrievalMode = "pinecone";
+      }
     }
   }
 
   if (citations.length === 0) {
-    const snapshots = await store.listSnapshots();
     citations = searchSnapshotsLocally(question, snapshots, 4);
     retrievalMode = "local";
   }
@@ -115,7 +166,7 @@ export async function answerPolicyQuestion(
   if (citations.length === 0) {
     return {
       question,
-      answer: `No matching clauses were found in your stored policies yet. Try running a watch or replay cycle first. ${disclaimer}`,
+      answer: "Not found in the stored policy.",
       source: "deterministic_fallback",
       retrievalMode,
       citations: [],
@@ -124,13 +175,11 @@ export async function answerPolicyQuestion(
   }
 
   const top = citations[0];
-  const deterministicAnswer =
-    citations.length === 1
-      ? `According to ${top.serviceName}'s ${top.docType} (effective ${top.effectiveDate}): "${top.quote}"`
-      : `Found ${citations.length} relevant policies. Most relevant — ${top.serviceName} (${top.docType}, effective ${top.effectiveDate}): "${top.quote}"`;
+  const link = top.commitUrl ?? top.sourceUrl;
+  const deterministicAnswer = `In ${top.serviceName}'s stored ${top.docType} (${top.effectiveDate}, ${link}): "${top.quote}"`;
 
   const snippets = citations.map(
-    (c) => `[${c.serviceName} ${c.docType} | Effective ${c.effectiveDate}] "${c.quote}"`
+    (c) => `[${c.serviceName} ${c.docType} | Date ${c.effectiveDate} | Link ${c.commitUrl ?? c.sourceUrl}] "${c.quote}"`
   );
   const cacheKey = sha256Hex(`${question.toLowerCase().trim()}|${citations.map((c) => c.sha256).join(",")}`);
   const synth = await ai.synthesizeAnswer(cacheKey, question, snippets, deterministicAnswer);

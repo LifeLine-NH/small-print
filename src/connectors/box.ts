@@ -39,6 +39,9 @@ export function formatSnapshotMarkdown(snapshot: PolicySnapshot): string {
     `fetchedAt: ${snapshot.fetchedAt}`,
     `sourceType: ${snapshot.sourceType}`,
     `sha256: ${snapshot.sha256}`,
+    ...(snapshot.commitUrl ? [`commitUrl: ${snapshot.commitUrl}`] : []),
+    ...(snapshot.otaRepo ? [`otaRepo: ${snapshot.otaRepo}`] : []),
+    ...(snapshot.otaPath ? [`otaPath: ${snapshot.otaPath}`] : []),
     "---",
     "",
     snapshot.cleanText
@@ -65,6 +68,9 @@ export function parseSnapshotMarkdown(raw: string, boxPath?: string): PolicySnap
     fetchedAt: meta.fetchedAt ?? "",
     sourceType: (meta.sourceType as PolicySnapshot["sourceType"]) ?? "live",
     sha256: meta.sha256,
+    commitUrl: meta.commitUrl || undefined,
+    otaRepo: meta.otaRepo || undefined,
+    otaPath: meta.otaPath || undefined,
     cleanText: match[2],
     boxPath
   };

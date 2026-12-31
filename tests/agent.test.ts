@@ -66,21 +66,24 @@ describe("Phase 5: cached OpenRouter AI, quoted Q&A, digest, and nightly runner"
     expect(fetchCalls).toBe(1);
   });
 
-  it("answers quoted Q&A strictly from stored snapshots and returns empty state when store is empty", async () => {
+  it("answers strictly from stored snapshots with quote, date, and link, or says Not found in the stored policy", async () => {
     const boxDir = makeTempDir("small-print-box-");
     const cacheDir = makeTempDir("small-print-cache-");
     const store = new LocalFakeBoxStore(boxDir);
     const ai = new OpenRouterConnectorClient({ cacheDir });
 
+    // Empty store -> Not found in the stored policy
     const emptyQa = await answerPolicyQuestion("Which of my apps force binding arbitration?", store, ai);
     expect(emptyQa.citations.length).toBe(0);
+    expect(emptyQa.answer).toContain("Not found in the stored policy");
 
-    const text = "# Sample Terms\nAll disputes will be resolved exclusively through binding arbitration.";
+    const text = "# Discord Terms\nAll disputes will be resolved exclusively through binding arbitration.";
     await store.saveSnapshot({
       serviceId: "discord",
       serviceName: "Discord",
       docType: "terms",
       url: "https://discord.com/terms",
+      commitUrl: "https://github.com/OpenTermsArchive/contrib-versions/commit/abc123",
       fetchedAt: "2026-12-31T00:00:00Z",
       effectiveDate: "2026-11-25",
       sourceType: "ota_replay",
@@ -88,9 +91,21 @@ describe("Phase 5: cached OpenRouter AI, quoted Q&A, digest, and nightly runner"
       sha256: sha256Hex(text)
     });
 
-    const qa = await answerPolicyQuestion("Which of my apps force binding arbitration?", store, ai);
+    // Supported question -> quote + date + link
+    const qa = await answerPolicyQuestion("Does Discord require binding arbitration?", store, ai);
     expect(qa.citations.length).toBeGreaterThan(0);
-    expect(qa.citations.some((c) => /arbitration/i.test(c.quote))).toBe(true);
-    expect(qa.answer).toContain("Not legal advice");
+    expect(qa.citations[0].quote).toContain("binding arbitration");
+    expect(qa.citations[0].effectiveDate).toBe("2026-11-25");
+    expect(qa.citations[0].sourceUrl).toBe("https://discord.com/terms");
+
+    // Asking about an unstored service -> Not found in the stored policy (must NOT cite Discord)
+    const missingServiceQa = await answerPolicyQuestion("Does Dropbox require binding arbitration?", store, ai);
+    expect(missingServiceQa.citations.length).toBe(0);
+    expect(missingServiceQa.answer).toContain("Not found in the stored policy");
+
+    // Asking about an unsupported topic -> Not found in the stored policy
+    const unsupportedTopicQa = await answerPolicyQuestion("Does Discord sell nuclear submarines?", store, ai);
+    expect(unsupportedTopicQa.citations.length).toBe(0);
+    expect(unsupportedTopicQa.answer).toContain("Not found in the stored policy");
   });
 });

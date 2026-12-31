@@ -164,6 +164,7 @@ export interface QACitation {
   effectiveDate: string;
   quote: string;
   sourceUrl: string;
+  commitUrl?: string;
   boxPath?: string;
   sha256: string;
   score: number;
