@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="web/public/logo.png" alt="Small Print logo" width="84" />
+</p>
+
 # Small Print
 
 A personal policy-change watcher running on a **Fly.io Sprite** using the **Box Connector** (plus optional GitHub, Pinecone, and OpenRouter Connectors).

@@ -124,9 +124,11 @@ export const App: React.FC = () => {
             onClick={() => setActiveTab("changes")}
             className="flex items-center gap-2.5 cursor-pointer"
           >
-            <span className="w-7 h-7 rounded-lg bg-[#141519] text-[#FAF9F6] flex items-center justify-center font-serif-display text-base leading-none">
-              §
-            </span>
+            <img
+              src="/favicon.svg"
+              alt="Small Print mark"
+              className="w-8 h-8 rounded-lg shadow-[0_1px_2px_rgba(20,21,25,0.12)]"
+            />
             <span className="font-serif-display text-[20px] font-semibold tracking-[-0.02em] text-[#141519]">
               Small Print
             </span>
