@@ -20,7 +20,17 @@ describe("Phase 5: cached OpenRouter AI, quoted Q&A, digest, and nightly runner"
       fetchCalls += 1;
       return new Response(
         JSON.stringify({
-          choices: [{ message: { content: "Spotify now retains voice clips to train AI models. Review your privacy settings." } }]
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  summary: "Spotify now retains voice clips to train AI models. Review your privacy settings.",
+                  verdict: "worse",
+                  quote: "Retains voice recordings to train AI models."
+                })
+              }
+            }
+          ]
         }),
         { status: 200 }
       );
