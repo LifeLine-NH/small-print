@@ -13,8 +13,29 @@ type ViewTab = "changes" | "ask" | "redlines";
 const IMPACT_RANK: Record<string, number> = {
   worse: 3,
   needs_review: 2,
-  better: 1
+  better: 1,
+  minor: 0
 };
+
+interface RunStatusUI {
+  inFlight: boolean;
+  remaining: number;
+  maxRuns: number;
+  windowHours: number;
+  nextRunAt: string | null;
+}
+
+/** The change most worth a reader's attention: worse before better, checked quotes first, then newest. */
+function pickFeatured(changes: ChangeRecordUI[]): ChangeRecordUI | null {
+  const weight = (c: ChangeRecordUI) =>
+    (c.grade.source === "model_verified" ? 4 : 0) + (c.grade.grade === "worse" ? 2 : c.grade.grade === "better" ? 1 : 0);
+  const ranked = changes
+    .filter((c) => c.grade.grade === "worse" || c.grade.grade === "better")
+    .sort((a, b) => weight(b) - weight(a) || b.effectiveDate.localeCompare(a.effectiveDate));
+  return ranked[0] ?? null;
+}
+
+const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ViewTab>("changes");
@@ -23,6 +44,7 @@ export const App: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [syncing, setSyncing] = useState(false);
+  const [runStatus, setRunStatus] = useState<RunStatusUI | null>(null);
 
   // Change list filters & selection
   const [gradeFilter, setGradeFilter] = useState<string>("all");
@@ -37,10 +59,12 @@ export const App: React.FC = () => {
   const loadData = useCallback(async () => {
     setLoadError("");
     try {
-      const [ovRes, chRes] = await Promise.all([
+      const [ovRes, chRes, rsRes] = await Promise.all([
         fetch("/api/overview"),
-        fetch("/api/changes?grade=all")
+        fetch("/api/changes?grade=all"),
+        fetch("/api/run/status").catch(() => null)
       ]);
+      if (rsRes?.ok) setRunStatus((await rsRes.json()) as RunStatusUI);
       if (!ovRes.ok || !chRes.ok) {
         throw new Error("Could not load policy monitor data.");
       }
@@ -109,6 +133,9 @@ export const App: React.FC = () => {
     });
   }, [allChanges, gradeFilter, searchQuery, sortMode]);
 
+  const featured = useMemo(() => pickFeatured(allChanges), [allChanges]);
+  const runLocked = runStatus !== null && runStatus.remaining === 0;
+
   const selectedChange = useMemo(() => {
     if (visibleChanges.length === 0) return null;
     return visibleChanges.find((c) => c.id === selectedId) ?? visibleChanges[0];
@@ -160,11 +187,16 @@ export const App: React.FC = () => {
           <button
             type="button"
             onClick={handleSync}
-            disabled={syncing}
+            disabled={syncing || runLocked}
+            title={
+              runStatus
+                ? `Anyone can start ${runStatus.maxRuns} sync every ${runStatus.windowHours} hours. The nightly run is separate.`
+                : undefined
+            }
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-[13px] font-semibold bg-[#3730A3] text-white hover:bg-[#312E81] disabled:opacity-50 transition cursor-pointer shadow-[0_1px_2px_rgba(55,48,163,0.2)]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
-            {syncing ? "Syncing…" : "Sync"}
+            {syncing ? "Syncing…" : runLocked && runStatus?.nextRunAt ? `Next sync ${timeOf(runStatus.nextRunAt)}` : "Sync"}
           </button>
         </div>
       </header>
@@ -260,6 +292,43 @@ export const App: React.FC = () => {
           </div>
         ) : activeTab === "changes" ? (
           <div className="space-y-5">
+            {featured && (
+              <section
+                className={`bg-white border border-[#E5E3DD] rounded-2xl px-6 py-5 shadow-[0_1px_2px_rgba(17,19,24,0.04)] border-l-4 ${
+                  featured.grade.grade === "worse" ? "border-l-[#DC2626]" : "border-l-[#16A34A]"
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-2 max-w-3xl">
+                    <p className="text-xs text-[#5C5F66]">
+                      The change that matters most right now ·{" "}
+                      <span className="font-mono-code num">{featured.effectiveDate}</span>
+                    </p>
+                    <h2 className="font-serif-display text-xl sm:text-2xl font-medium tracking-[-0.02em] text-[#141519] leading-snug">
+                      {featured.serviceName} {featured.docType === "terms" ? "Terms of Service" : "Privacy Policy"}:{" "}
+                      {featured.grade.grade === "worse" ? "worse for you" : "better for you"}
+                    </h2>
+                    <p className="text-[15px] leading-[1.6] text-[#141519]">{featured.explanation}</p>
+                    {(featured.grade.keyAddedQuote || featured.grade.keyRemovedQuote) && (
+                      <blockquote className="text-sm italic text-[#3F3F46] border-l-2 border-[#E5E3DD] pl-3">
+                        “{featured.grade.keyAddedQuote ?? featured.grade.keyRemovedQuote}”
+                      </blockquote>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGradeFilter("all");
+                      setSearchQuery("");
+                      setSelectedId(featured.id);
+                    }}
+                    className="shrink-0 px-3.5 py-1.5 rounded-lg text-[13px] font-semibold bg-[#3730A3] text-white hover:bg-[#312E81] transition cursor-pointer"
+                  >
+                    Read this change
+                  </button>
+                </div>
+              </section>
+            )}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div className="lg:col-span-4">
                 <ChangeList

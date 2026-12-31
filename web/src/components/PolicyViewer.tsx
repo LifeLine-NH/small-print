@@ -34,6 +34,12 @@ const STATUS_META = {
     label: "Better for you",
     reasonBg: "bg-[#F0FDF4]/60 border-[#BBF7D0] text-[#14532D]"
   },
+  minor: {
+    badge: "bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]",
+    dot: "bg-[#A1A1AA]",
+    label: "Minor change",
+    reasonBg: "bg-[#F4F4F5]/70 border-[#E4E4E7] text-[#3F3F46]"
+  },
   needs_review: {
     badge: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
     dot: "bg-[#D97706]",
@@ -99,6 +105,15 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#B91C1C] text-white">
               <AlertTriangle className="w-3.5 h-3.5" />
               Red Line Hit
+            </span>
+          )}
+          {change.grade.source === "model_verified" && (
+            <span
+              title="The verdict came from the model, and the quote it gave was found word for word in this change."
+              className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-white text-[#3730A3] border border-[#C7D2FE]"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Quote checked
             </span>
           )}
           <span
@@ -171,6 +186,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
             </h3>
             <span className="text-xs font-mono-code text-[#5C5F66] num">
               −{change.diff.removedCount} / +{change.diff.addedCount} lines
+              {change.diff.cosmeticCount ? ` · ${change.diff.cosmeticCount} cosmetic edits hidden` : ""}
             </span>
           </div>
 

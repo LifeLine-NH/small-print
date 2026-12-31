@@ -21,7 +21,7 @@ Small Print fetches real Terms of Service and Privacy Policy history from **Open
 
 ```bash
 pnpm install
-pnpm test        # 8 test suites (22 tests) — uses isolated FIXTURE files in tests/fixtures/
+pnpm test        # 11 test suites (31 tests) — uses isolated FIXTURE files in tests/fixtures/
 pnpm replay:6m   # Fetches real commits from OpenTermsArchive and verifies verbatim quotes
 pnpm build && pnpm start
 ```
@@ -62,7 +62,10 @@ Open **http://localhost:8080**. The app starts in an empty state until you click
 
 - **Not legal advice.** Every summary and opt-out draft links back to the exact fetched source/commit and should be reviewed by a human.
 - **Checksums, not cryptographic signatures.** Small Print records the SHA-256 hash of each fetched file so you can verify your stored copy hasn't been altered locally; it does not produce third-party signed attestations or legal proof of what a website displayed.
-- **Conservative grading.** Changes are graded `WORSE` or `BETTER` only when a clear negation-aware rule matches (or a personal red line in `/SmallPrint/my-red-lines.md` matches). Ambiguous or unrelated edits are marked `NEEDS REVIEW`.
+- **Cosmetic edits are hidden, and counted.** Edits that only change dates, link targets or link text, formatting, repeated words, table numbers, lone headings, or move text around are left out of the change list. Each change shows how many cosmetic edits were hidden.
+- **Grounded grading.** The model writes a two sentence summary and a verdict (`WORSE`, `BETTER` or `MINOR`), and must quote the most important sentence. The verdict is used only when that quote is found word for word in the changed lines; the page marks it "Quote checked". Otherwise the deterministic, negation-aware rules decide, and anything unclear stays `NEEDS REVIEW`. With no model reachable, the rules alone decide.
+- **History, not just the latest edit.** Each sync walks back through the last 12 archive commits of every document and keeps up to 3 real changes per document.
+- **Public sync is rate limited.** Anyone can start one sync every 3 hours (set `PUBLIC_RUNS_PER_WINDOW` and `PUBLIC_RUN_WINDOW_HOURS` to change it). The limit is kept on disk, so a restart does not reset it, and `GET /api/run/status` says when the next one opens. The nightly run and `POST /api/cron/run` are separate.
 - **Opt-out actions are strictly quoted.** Opt-out buttons and deadlines appear only when the quoted changed text explicitly states an opt-out channel or opt-out window.
 - **Fetch failures are explicit.** Sites that return `403`/`429` or bot challenges are recorded in `/SmallPrint/runs/run-log.json` and displayed on the page — never reported as "no change."
 - **Box connector limits.** Box share links are not created from the Sprite; files stay private in your Box account.

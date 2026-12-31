@@ -29,6 +29,11 @@ const BADGE_STYLE = {
     dot: "bg-[#16A34A]",
     label: "Better"
   },
+  minor: {
+    pill: "bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]",
+    dot: "bg-[#A1A1AA]",
+    label: "Minor"
+  },
   needs_review: {
     pill: "bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]",
     dot: "bg-[#D97706]",
@@ -52,7 +57,8 @@ export const ChangeList: React.FC<ChangeListProps> = ({
     all: allChanges.length,
     worse: allChanges.filter((c) => c.grade.grade === "worse").length,
     better: allChanges.filter((c) => c.grade.grade === "better").length,
-    needs_review: allChanges.filter((c) => c.grade.grade === "needs_review").length
+    needs_review: allChanges.filter((c) => c.grade.grade === "needs_review").length,
+    minor: allChanges.filter((c) => c.grade.grade === "minor").length
   };
 
   return (
@@ -93,7 +99,8 @@ export const ChangeList: React.FC<ChangeListProps> = ({
               ["all", "All", counts.all],
               ["worse", "Worse", counts.worse],
               ["better", "Better", counts.better],
-              ["needs_review", "Needs Review", counts.needs_review]
+              ["needs_review", "Needs Review", counts.needs_review],
+              ["minor", "Minor", counts.minor]
             ] as const
           ).map(([id, label, count]) => {
             const active = gradeFilter === id;

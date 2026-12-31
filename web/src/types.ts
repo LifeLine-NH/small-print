@@ -23,9 +23,10 @@ export interface ChangeRecordUI {
       added: string[];
       topics: string[];
     }>;
+    cosmeticCount?: number;
   };
   grade: {
-    grade: "worse" | "better" | "needs_review";
+    grade: "worse" | "better" | "minor" | "needs_review";
     score: number;
     topics: string[];
     reasons: string[];
@@ -33,6 +34,7 @@ export interface ChangeRecordUI {
     redLineMatches: string[];
     keyRemovedQuote?: string;
     keyAddedQuote?: string;
+    source?: "rules" | "model_verified";
   };
   optOut?: {
     available: boolean;
