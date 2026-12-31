@@ -39,7 +39,7 @@ export const VerifyHashModal: React.FC<VerifyHashModalProps> = ({ change, onClos
       .then(async (data: { cleanText?: string; serverSha256?: string; error?: string }) => {
         if (cancelled) return;
         if (data.error || !data.cleanText) {
-          setError(data.error ?? "Unable to load stored Box evidence.");
+          setError(data.error ?? "Unable to load stored Box file.");
           return;
         }
         const computed = await computeBrowserSha256(data.cleanText);
@@ -49,7 +49,7 @@ export const VerifyHashModal: React.FC<VerifyHashModalProps> = ({ change, onClos
         }
       })
       .catch(() => {
-        if (!cancelled) setError("Verification request failed.");
+        if (!cancelled) setError("Checksum request failed.");
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -69,7 +69,7 @@ export const VerifyHashModal: React.FC<VerifyHashModalProps> = ({ change, onClos
       <div className="bg-white border border-stone-200 rounded-2xl max-w-xl w-full p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h3 className="text-lg font-semibold text-stone-900">Client-Side Evidence Verification</h3>
+            <h3 className="text-lg font-semibold text-stone-900">SHA-256 File Checksum Check</h3>
             <p className="text-xs text-stone-500 font-mono-code mt-0.5">
               {change.serviceName} · {change.boxSnapshotPath}
             </p>
@@ -85,7 +85,7 @@ export const VerifyHashModal: React.FC<VerifyHashModalProps> = ({ change, onClos
 
         <div className="mt-5 space-y-3 text-xs font-mono-code">
           {loading ? (
-            <p className="text-stone-600">Downloading Box snapshot & computing Web Crypto SHA-256…</p>
+            <p className="text-stone-600">Loading stored copy & computing browser SHA-256…</p>
           ) : error ? (
             <p className="text-red-700">{error}</p>
           ) : (
@@ -94,14 +94,14 @@ export const VerifyHashModal: React.FC<VerifyHashModalProps> = ({ change, onClos
                 {verified ? <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-700" /> : <ShieldAlert className="w-5 h-5 shrink-0 text-red-700" />}
                 <span className="font-sans text-sm font-medium">
                   {verified
-                    ? "Verified in your browser: stored Box snapshot matches the recorded SHA-256 checksum byte-for-byte."
-                    : "Hash mismatch detected!"}
+                    ? "Checksum match: the stored copy matches the SHA-256 recorded when it was fetched. (This checks file integrity only; files are not cryptographically signed.)"
+                    : "Checksum mismatch detected."}
                 </span>
               </div>
 
               <div className="bg-[#FAF8F4] border border-stone-200 rounded-lg p-3 space-y-2 break-all">
                 <div>
-                  <span className="text-stone-500 block">Recorded Evidence SHA-256:</span>
+                  <span className="text-stone-500 block">Recorded File SHA-256:</span>
                   <span className="text-stone-900">{change.currentSha256}</span>
                 </div>
                 <div>

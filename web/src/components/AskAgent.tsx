@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { MessageSquareText, Search } from "lucide-react";
+import { ExternalLink, MessageSquareText, Search } from "lucide-react";
 
 interface QAResult {
   question: string;
@@ -11,16 +11,17 @@ interface QAResult {
     docType: string;
     effectiveDate: string;
     quote: string;
+    sourceUrl: string;
+    commitUrl?: string;
     boxPath?: string;
     sha256: string;
   }>;
 }
 
 const SUGGESTIONS = [
-  "Can Dropbox use my files to train AI?",
-  "Which of my apps force binding arbitration?",
-  "What changed in Spotify's voice data policy?",
-  "How fast does Notion purge deleted data?"
+  "What does Spotify say about arbitration?",
+  "What does GitHub say about personal data?",
+  "Can Dropbox use my files to train AI?"
 ];
 
 export const AskAgent: React.FC = () => {
@@ -51,7 +52,8 @@ export const AskAgent: React.FC = () => {
         <h2 className="text-xl font-semibold">Ask Small Print</h2>
       </div>
       <p className="text-sm text-stone-600 mt-1">
-        Ask any question across your watched apps and get an answer backed by the exact dated policy line stored in Box.
+        Answers strictly from stored policy versions with the verbatim quote, date, and source/commit link.
+        If nothing stored supports an answer, it reports &ldquo;Not found in the stored policy.&rdquo;
       </p>
 
       <form
@@ -65,7 +67,7 @@ export const AskAgent: React.FC = () => {
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Can Dropbox use my files to train AI?"
+          placeholder="Ask about a stored policy..."
           className="flex-1 rounded-xl border border-stone-300 bg-[#FAF8F4] px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-stone-900"
         />
         <button
@@ -102,8 +104,18 @@ export const AskAgent: React.FC = () => {
             <div className="space-y-2 pt-2 border-t border-stone-200">
               {result.citations.map((c, idx) => (
                 <div key={idx} className="bg-white border border-stone-200 rounded-lg p-3 text-xs">
-                  <div className="font-semibold text-stone-800">
-                    {c.serviceName} ({c.docType}) · Effective {c.effectiveDate}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-stone-800">
+                      {c.serviceName} ({c.docType}) · {c.effectiveDate}
+                    </span>
+                    <a
+                      href={c.commitUrl ?? c.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-stone-600 hover:text-stone-950 underline"
+                    >
+                      View version <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
                   <p className="font-mono-code text-stone-700 mt-1">“{c.quote}”</p>
                   <div className="text-[11px] font-mono-code text-stone-400 mt-1">

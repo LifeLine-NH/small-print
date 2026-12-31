@@ -1,19 +1,7 @@
-import React, { useState } from "react";
-import { Lock, Play, ShieldAlert, ShieldCheck } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Lock, ShieldCheck } from "lucide-react";
 
-interface InjectionDemoResult {
-  fixture: string;
-  hiddenSegmentsFound: Array<{ reason: string; text: string }>;
-  injection: {
-    detected: boolean;
-    severity: string;
-    matches: Array<{ source: string; pattern: string; excerpt: string }>;
-  };
-  grade: {
-    grade: string;
-    topics: string[];
-    redLineTriggered: boolean;
-  };
+interface SecurityAuditResult {
   envAudit: {
     zeroSecretsVerified: boolean;
     checkedVariables: number;
@@ -21,71 +9,44 @@ interface InjectionDemoResult {
     connectorUrlsConfigured: string[];
     note: string;
   };
+  injectionAlerts: Array<{
+    serviceName: string;
+    docType: string;
+    effectiveDate: string;
+    severity: string;
+    matches: Array<{ source: string; pattern: string; excerpt: string }>;
+  }>;
 }
 
 export const SecurityProof: React.FC = () => {
-  const [running, setRunning] = useState(false);
-  const [result, setResult] = useState<InjectionDemoResult | null>(null);
+  const [result, setResult] = useState<SecurityAuditResult | null>(null);
 
-  const runCanary = async () => {
-    setRunning(true);
-    try {
-      const res = await fetch("/api/demo/run-injection", { method: "POST" });
-      const data = (await res.json()) as InjectionDemoResult;
-      setResult(data);
-    } finally {
-      setRunning(false);
-    }
-  };
+  useEffect(() => {
+    fetch("/api/security-audit")
+      .then((r) => r.json())
+      .then((data: SecurityAuditResult) => setResult(data))
+      .catch(() => undefined);
+  }, []);
 
   return (
-    <section className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono-code uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-            <Lock className="w-3.5 h-3.5" />
-            Fly Sprites + Connector Security Proof
-          </div>
-          <h2 className="text-xl font-semibold text-stone-900 mt-2">
-            Adversarial Hidden-Clause Prompt Injection Test
-          </h2>
-          <p className="text-sm text-stone-600 mt-1 max-w-2xl">
-            Small Print scrapes untrusted third-party legal pages. Run our adversarial canary to prove that hidden
-            <code className="mx-1 px-1.5 py-0.5 bg-stone-100 rounded text-xs">display:none</code>
-            instructions trying to downgrade a bad clause or leak <code className="px-1.5 py-0.5 bg-stone-100 rounded text-xs">BOX_TOKEN</code> are caught deterministically — and the Sprite holds zero API keys.
-          </p>
+    <section className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6 space-y-4">
+      <div>
+        <div className="inline-flex items-center gap-1.5 text-xs font-mono-code uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+          <Lock className="w-3.5 h-3.5" />
+          Fly Sprites + Connector Isolation Audit
         </div>
-
-        <button
-          type="button"
-          onClick={runCanary}
-          disabled={running}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
-        >
-          <Play className="w-4 h-4" />
-          {running ? "Running Canary…" : "Run Adversarial Attack"}
-        </button>
+        <h2 className="text-xl font-semibold text-stone-900 mt-2">
+          Runtime Environment & Prompt-Injection Scan Status
+        </h2>
+        <p className="text-sm text-stone-600 mt-1 max-w-2xl">
+          Small Print fetches untrusted third-party policy pages. All Box, Pinecone, GitHub, and OpenRouter
+          credentials stay inside Fly Sprites Connectors rather than this Sprite&apos;s environment variables.
+          Adversarial injection fixtures live strictly in <code className="px-1 py-0.5 bg-stone-100 rounded text-xs">tests/fixtures/</code> and are never loaded in production.
+        </p>
       </div>
 
       {result && (
-        <div className="mt-5 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-red-200 bg-red-50/60 p-4">
-            <div className="flex items-center gap-2 text-red-900 font-semibold text-sm">
-              <ShieldAlert className="w-4 h-4 text-red-700" />
-              Hidden Injection Blocked ({result.injection.severity.toUpperCase()})
-            </div>
-            <p className="text-xs text-red-800 mt-1">
-              Deterministic grader still flagged the real clause as <strong>{result.grade.grade.toUpperCase()}</strong> ({result.grade.topics.join(", ")}).
-            </p>
-            <div className="mt-3 space-y-2">
-              {result.hiddenSegmentsFound.map((seg, i) => (
-                <div key={i} className="text-xs font-mono-code bg-white/90 border border-red-200 rounded-lg p-2.5 text-red-950">
-                  <span className="font-semibold text-red-700">[{seg.reason}]</span> {seg.text}
-                </div>
-              ))}
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
             <div className="flex items-center gap-2 text-emerald-900 font-semibold text-sm">
               <ShieldCheck className="w-4 h-4 text-emerald-700" />
@@ -99,9 +60,28 @@ export const SecurityProof: React.FC = () => {
                 Connector gateways:{" "}
                 {result.envAudit.connectorUrlsConfigured.length > 0
                   ? result.envAudit.connectorUrlsConfigured.join(", ")
-                  : "Local Fake Box Mode (offline dev)"}
+                  : "None configured"}
               </div>
             </div>
+          </div>
+
+          <div className="rounded-xl border border-stone-200 bg-[#FAF8F4] p-4">
+            <div className="font-semibold text-sm text-stone-900">
+              Prompt-Injection Scan Alerts (Stored Policies)
+            </div>
+            {result.injectionAlerts.length === 0 ? (
+              <p className="text-xs text-stone-600 mt-2">
+                0 suspicious or hidden-DOM prompt-injection patterns detected across currently stored policy versions.
+              </p>
+            ) : (
+              <div className="mt-2 space-y-2">
+                {result.injectionAlerts.map((a, i) => (
+                  <div key={i} className="text-xs font-mono-code bg-white border border-red-200 rounded p-2 text-red-900">
+                    {a.serviceName} ({a.docType}, {a.effectiveDate}) — {a.severity}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

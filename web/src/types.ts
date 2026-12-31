@@ -10,6 +10,10 @@ export interface ChangeRecordUI {
   previousDate: string;
   previousSha256: string;
   currentSha256: string;
+  oldCommitUrl?: string;
+  newCommitUrl?: string;
+  otaRepo?: string;
+  otaPath?: string;
   diffHash: string;
   diff: {
     addedCount: number;
@@ -21,7 +25,7 @@ export interface ChangeRecordUI {
     }>;
   };
   grade: {
-    grade: "worse" | "better" | "wording_only";
+    grade: "worse" | "better" | "needs_review";
     score: number;
     topics: string[];
     reasons: string[];
@@ -49,15 +53,38 @@ export interface ChangeRecordUI {
   boxOptOutPath?: string;
 }
 
+export interface RunLogUI {
+  id: string;
+  mode: "live_watch" | "ota_history";
+  triggerSource: string;
+  startedAt: string;
+  finishedAt: string;
+  servicesChecked: number;
+  documentsChecked: number;
+  succeededCount: number;
+  unchangedCount: number;
+  changesDetected: number;
+  boxUploads: number;
+  failures: Array<{
+    serviceId: string;
+    serviceName: string;
+    docType: string;
+    url: string;
+    reason: string;
+  }>;
+}
+
 export interface OverviewUI {
   storageMode: string;
-  watchedServicesCount: number;
+  configuredServicesCount: number;
+  storedServicesCount: number;
   storedSnapshotsCount: number;
   changesCount: number;
   worseCount: number;
   betterCount: number;
-  wordingCount: number;
+  needsReviewCount: number;
   optOutLettersCount: number;
+  uncoveredOtaServices: string[];
   redLines: {
     persona: string;
     criticalTopics: string[];
@@ -71,10 +98,11 @@ export interface OverviewUI {
     markdown: string;
     worseCount: number;
     betterCount: number;
-    wordingCount: number;
+    needsReviewCount: number;
     boxPath?: string;
     audioBoxPath?: string;
   } | null;
+  latestRun: RunLogUI | null;
   envAudit: {
     zeroSecretsVerified: boolean;
     checkedVariables: number;
