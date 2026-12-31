@@ -104,7 +104,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
           {change.grade.redLineTriggered && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#B91C1C] text-white">
               <AlertTriangle className="w-3.5 h-3.5" />
-              Red Line Hit
+              Crosses your red line
             </span>
           )}
           {change.grade.source === "model_verified" && (
@@ -140,7 +140,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
         {/* Short plain-English explanation */}
         <section className="space-y-1.5">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5C5F66]">
-            What changed &amp; why it matters
+            What changed, in plain words
           </h3>
           <p className="text-[15px] leading-[1.65] text-[#141519]">
             {change.explanation}

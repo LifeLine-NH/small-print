@@ -71,18 +71,17 @@ function buildDeterministicExplanation(input: ExplainChangeInput): string {
   const docLabel = input.docType === "terms" ? "Terms of Service" : "Privacy Policy";
   const topicText =
     input.grade.topics.length > 0 ? input.grade.topics.map((t) => t.replace("_", " ")).join(", ") : "general wording";
-  const primaryReason = input.grade.reasons[0] ?? "Updated policy language detected.";
 
   if (input.grade.grade === "worse") {
-    return `${input.serviceName} updated its ${docLabel} in a way graded WORSE for you (${topicText}). ${primaryReason} ${DISCLAIMER}`;
+    return `${input.serviceName} changed its ${docLabel} in a way our rules mark as worse for you. It touches: ${topicText}. Read the quoted lines to judge for yourself. ${DISCLAIMER}`;
   }
   if (input.grade.grade === "minor") {
     return `${input.serviceName} made a minor wording change to its ${docLabel}. ${DISCLAIMER}`;
   }
   if (input.grade.grade === "better") {
-    return `${input.serviceName} improved its ${docLabel} (${topicText}). ${primaryReason} ${DISCLAIMER}`;
+    return `${input.serviceName} changed its ${docLabel} in a way our rules mark as better for you. It touches: ${topicText}. ${DISCLAIMER}`;
   }
-  return `${input.serviceName} updated its ${docLabel} (${topicText}). Marked NEEDS REVIEW because no clear WORSE or BETTER rule matched the changed lines. ${DISCLAIMER}`;
+  return `${input.serviceName} changed its ${docLabel} (${topicText}). We could not tell for sure whether this is worse or better for you, so read the quoted lines. ${DISCLAIMER}`;
 }
 
 /**

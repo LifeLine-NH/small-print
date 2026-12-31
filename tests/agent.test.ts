@@ -72,7 +72,7 @@ describe("Phase 5: cached OpenRouter AI, quoted Q&A, digest, and nightly runner"
     // Different diffHash after budget=1 is exhausted -> deterministic fallback
     const third = await ai.explainChange({ ...input, diffHash: "zzz99999" });
     expect(third.source).toBe("deterministic_fallback");
-    expect(third.text).toContain("WORSE");
+    expect(third.text).toContain("worse for you");
     expect(fetchCalls).toBe(1);
   });
 

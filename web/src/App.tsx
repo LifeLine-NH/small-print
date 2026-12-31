@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertCircle, Archive, Clock, Lock, RefreshCw } from "lucide-react";
+import { AlertCircle, Clock, RefreshCw } from "lucide-react";
 import { AskAgent } from "./components/AskAgent";
 import { ChangeList, type SortMode } from "./components/ChangeList";
 import { OptOutDrawer } from "./components/OptOutDrawer";
 import { PolicyViewer } from "./components/PolicyViewer";
 import { RedLinesPanel } from "./components/RedLinesPanel";
+import { ServiceIcon } from "./components/ServiceIcon";
 import { VerifyHashModal } from "./components/VerifyHashModal";
 import type { ChangeRecordUI, OverviewUI } from "./types";
 
@@ -45,6 +46,8 @@ export const App: React.FC = () => {
   const [loadError, setLoadError] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [runStatus, setRunStatus] = useState<RunStatusUI | null>(null);
+  const [services, setServices] = useState<Array<{ id: string; name: string }>>([]);
+  const [appFilter, setAppFilter] = useState<string | null>(null);
 
   // Change list filters & selection
   const [gradeFilter, setGradeFilter] = useState<string>("all");
@@ -65,6 +68,8 @@ export const App: React.FC = () => {
         fetch("/api/run/status").catch(() => null)
       ]);
       if (rsRes?.ok) setRunStatus((await rsRes.json()) as RunStatusUI);
+      const svRes = await fetch("/api/services").catch(() => null);
+      if (svRes?.ok) setServices(((await svRes.json()) as { services: Array<{ id: string; name: string }> }).services);
       if (!ovRes.ok || !chRes.ok) {
         throw new Error("Could not load policy monitor data.");
       }
@@ -107,6 +112,7 @@ export const App: React.FC = () => {
   const visibleChanges = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const filtered = allChanges.filter((ch) => {
+      if (appFilter && ch.serviceId !== appFilter) return false;
       if (gradeFilter !== "all" && ch.grade.grade !== gradeFilter) return false;
       if (!q) return true;
       const haystack = [
@@ -131,7 +137,23 @@ export const App: React.FC = () => {
       }
       return b.effectiveDate.localeCompare(a.effectiveDate);
     });
-  }, [allChanges, gradeFilter, searchQuery, sortMode]);
+  }, [allChanges, appFilter, gradeFilter, searchQuery, sortMode]);
+
+  const apps = useMemo(
+    () =>
+      services
+        .map((sv) => {
+          const mine = allChanges.filter((c) => c.serviceId === sv.id);
+          return { ...sv, count: mine.length, worse: mine.filter((c) => c.grade.grade === "worse").length };
+        })
+        .sort((a, b) => b.worse - a.worse || b.count - a.count),
+    [services, allChanges]
+  );
+  const gradeCounts = useMemo(() => {
+    const n = { worse: 0, better: 0, minor: 0, needs_review: 0 } as Record<string, number>;
+    for (const c of allChanges) n[c.grade.grade] = (n[c.grade.grade] ?? 0) + 1;
+    return n;
+  }, [allChanges]);
 
   const featured = useMemo(() => pickFeatured(allChanges), [allChanges]);
   const runLocked = runStatus !== null && runStatus.remaining === 0;
@@ -202,29 +224,32 @@ export const App: React.FC = () => {
       </header>
 
       <main className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 space-y-6">
-        {/* Concise Policy Monitor Header */}
-        <section className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-1">
-            <h1 className="font-serif-display text-3xl sm:text-[36px] font-medium tracking-[-0.025em] leading-none text-[#141519]">
-              Policy Monitor
+        {/* Plain intro: what this is and how it works */}
+        <section className="space-y-4">
+          <div className="space-y-2 max-w-3xl">
+            <h1 className="font-serif-display text-3xl sm:text-[40px] font-medium tracking-[-0.025em] leading-[1.05] text-[#141519]">
+              We read the small print, so you don&rsquo;t have to.
             </h1>
-            <p className="text-sm text-[#5C5F66] max-w-2xl">
-              Track verified Terms &amp; Privacy Policy diffs from Open Terms Archive, archive every fetched copy in Box, and surface changes that cross your personal red lines.
+            <p className="text-[15px] leading-relaxed text-[#3F3F46]">
+              When apps you use change their terms or privacy policy, Small Print shows you what changed, in plain
+              words, and whether it is worse or better for you. Every claim links to the exact sentence it came from.
             </p>
           </div>
-
-          {overview && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C5F66]">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#E5E3DD]">
-                <Archive className="w-3.5 h-3.5 text-[#3730A3]" />
-                {overview.storageMode === "box_connector" ? "Box Connected" : "Local Store"}
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#E5E3DD]">
-                <Lock className="w-3.5 h-3.5 text-[#15803D]" />
-                {overview.envAudit.leakedSecretNames.length} raw keys in Sprite
-              </span>
-            </div>
-          )}
+          <ol className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+            {[
+              ["We watch", "Each night we check the terms and privacy pages of the apps on your list."],
+              ["We compare", "We set the new version beside the old one and ignore edits that change nothing, like dates and links."],
+              ["We tell you", "You get a short summary, a verdict, and the exact quote, saved to your own Box account."]
+            ].map(([title, body], i) => (
+              <li key={title} className="bg-white border border-[#E5E3DD] rounded-xl px-4 py-3 flex gap-3">
+                <span className="font-serif-display text-xl text-[#3730A3] leading-none">{i + 1}</span>
+                <span>
+                  <strong className="block text-[#141519]">{title}</strong>
+                  <span className="text-[#5C5F66]">{body}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
         </section>
 
         {/* Error banner */}
@@ -235,54 +260,58 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Summary Strip */}
-        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <div className="bg-white border border-[#E5E3DD] rounded-xl px-4 py-3.5 shadow-[0_1px_2px_rgba(17,19,24,0.03)]">
-            <div className="text-xs font-medium text-[#5C5F66]">Tracked Services</div>
-            <div className="mt-1 flex items-baseline gap-1.5 num">
-              <span className="text-2xl font-semibold text-[#141519]">
-                {overview ? overview.storedServicesCount : "—"}
-              </span>
-              {overview && (
-                <span className="text-xs text-[#6B6E76]">/ {overview.configuredServicesCount} configured</span>
-              )}
-            </div>
-          </div>
+        {/* One plain summary line */}
+        {allChanges.length > 0 && (
+          <p className="text-[15px] text-[#141519]">
+            Across {apps.filter((a) => a.count > 0).length} apps we found{" "}
+            <strong className="text-[#B91C1C]">{gradeCounts.worse} changes worse for you</strong>,{" "}
+            <strong className="text-[#15803D]">{gradeCounts.better} better</strong>, {gradeCounts.minor} minor, and{" "}
+            {gradeCounts.needs_review} we could not judge for sure.
+          </p>
+        )}
 
-          <div className="bg-white border border-[#E5E3DD] rounded-xl px-4 py-3.5 shadow-[0_1px_2px_rgba(17,19,24,0.03)]">
-            <div className="text-xs font-medium text-[#5C5F66]">Stored Policies</div>
-            <div className="mt-1 flex items-baseline gap-1.5 num">
-              <span className="text-2xl font-semibold text-[#141519]">
-                {overview ? overview.storedSnapshotsCount : "—"}
-              </span>
-              <span className="text-xs text-[#6B6E76]">versions in Box</span>
+        {/* Apps row: open one app's timeline */}
+        {apps.length > 0 && (
+          <section aria-label="Apps" className="space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setAppFilter(null)}
+                className={`px-3 py-1.5 rounded-full text-[13px] border transition cursor-pointer ${
+                  appFilter === null ? "bg-[#3730A3] text-white border-[#3730A3]" : "bg-white border-[#E5E3DD] text-[#3F3F46] hover:border-[#C8C5BC]"
+                }`}
+              >
+                All apps
+              </button>
+              {apps
+                .filter((a) => a.count > 0)
+                .map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => {
+                      setAppFilter(a.id);
+                      setSelectedId(null);
+                    }}
+                    className={`inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full text-[13px] border transition cursor-pointer ${
+                      appFilter === a.id ? "bg-[#EEF2FF] border-[#3730A3] text-[#141519]" : "bg-white border-[#E5E3DD] text-[#3F3F46] hover:border-[#C8C5BC]"
+                    }`}
+                  >
+                    <ServiceIcon serviceId={a.id} serviceName={a.name} size="sm" />
+                    {a.name}
+                    <span className="text-[#6B6E76] num">{a.count}</span>
+                    {a.worse > 0 && <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" aria-label={`${a.worse} worse`} />}
+                  </button>
+                ))}
             </div>
-          </div>
-
-          <div className="bg-white border border-[#E5E3DD] rounded-xl px-4 py-3.5 shadow-[0_1px_2px_rgba(17,19,24,0.03)]">
-            <div className="text-xs font-medium text-[#5C5F66]">Recent Changes</div>
-            <div className="mt-1 flex items-baseline gap-1.5 num">
-              <span className="text-2xl font-semibold text-[#141519]">
-                {overview ? overview.changesCount : "—"}
-              </span>
-              {overview && overview.worseCount > 0 && (
-                <span className="text-xs font-semibold text-[#B91C1C]">{overview.worseCount} worse</span>
-              )}
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#E5E3DD] rounded-xl px-4 py-3.5 shadow-[0_1px_2px_rgba(17,19,24,0.03)]">
-            <div className="text-xs font-medium text-[#5C5F66]">Requires Review</div>
-            <div className="mt-1 flex items-baseline gap-1.5 num">
-              <span className="text-2xl font-semibold text-[#B45309]">
-                {overview ? overview.needsReviewCount + overview.worseCount : "—"}
-              </span>
-              <span className="text-xs text-[#6B6E76]">
-                {overview ? `${overview.needsReviewCount} needs review` : ""}
-              </span>
-            </div>
-          </div>
-        </section>
+            {apps.some((a) => a.count === 0) && (
+              <p className="text-xs text-[#6B6E76]">
+                Watching live, no history yet: {apps.filter((a) => a.count === 0).map((a) => a.name).join(", ")}. These
+                apps are not in the public archive, so changes will show from the first one we catch ourselves.
+              </p>
+            )}
+          </section>
+        )}
 
         {/* Active View */}
         {loading ? (
@@ -364,10 +393,10 @@ export const App: React.FC = () => {
                     <Clock className="w-3.5 h-3.5 text-[#6B6E76]" />
                     {overview.latestRun ? (
                       <span className="num">
-                        Last sync: <strong className="text-[#141519] font-mono-code">{overview.latestRun.startedAt.replace("T", " ").slice(0, 19)}Z</strong>{" "}
-                        ({overview.latestRun.triggerSource} · {overview.latestRun.boxUploads} Box uploads ·{" "}
+                        Last checked: <strong className="text-[#141519] font-mono-code">{overview.latestRun.startedAt.replace("T", " ").slice(0, 19)}Z</strong>{" "}
+                        ({overview.latestRun.boxUploads} files saved to Box ·{" "}
                         <span className={overview.latestRun.failures.length > 0 ? "text-[#B91C1C] font-semibold" : "text-[#15803D] font-semibold"}>
-                          {overview.latestRun.failures.length} failures
+                          {overview.latestRun.failures.length} pages we could not read
                         </span>
                         )
                       </span>
@@ -376,23 +405,17 @@ export const App: React.FC = () => {
                     )}
                   </div>
                   <span className="text-[11px] font-mono-code">
-                    Nightly wake: 02:00 UTC (Fly Sprite automation)
+                    Checks again every night at 02:00 UTC
                   </span>
                 </div>
 
                 {overview.latestRun && overview.latestRun.failures.length > 0 && (
                   <div className="rounded-lg bg-[#FEF2F2] border border-[#FECACA] px-3 py-2 text-[#991B1B] font-mono-code text-[11px]">
-                    Failed fetches (never reported as unchanged):{" "}
+                    Pages we could not read this time (we never call these "unchanged"):{" "}
                     {overview.latestRun.failures.map((f) => `${f.serviceName} (${f.docType}): ${f.reason}`).join(" · ")}
                   </div>
                 )}
 
-                {overview.uncoveredOtaServices.length > 0 && (
-                  <div className="text-[11.5px] text-[#6B6E76]">
-                    <strong className="text-[#141519]">Not covered in Open Terms Archive ({overview.uncoveredOtaServices.length}):</strong>{" "}
-                    {overview.uncoveredOtaServices.join(", ")}.
-                  </div>
-                )}
               </section>
             )}
           </div>
@@ -409,7 +432,7 @@ export const App: React.FC = () => {
       </main>
 
       <footer className="border-t border-[#E5E3DD] bg-white/80 py-3.5 px-4 text-center text-xs text-[#6B6E76]">
-        Small Print · Fly.io Sprite + Box Connector · SHA-256 checksums verify stored copies only (not cryptographic signatures, not legal advice).
+        Small Print runs on a Fly.io Sprite and keeps your copies in your own Box account. Not legal advice.
       </footer>
 
       <VerifyHashModal change={verifyTarget} onClose={() => setVerifyTarget(null)} />
