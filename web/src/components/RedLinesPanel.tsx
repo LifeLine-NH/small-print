@@ -30,15 +30,15 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
   };
 
   return (
-    <section className="bg-white border border-stone-200 rounded-2xl p-5 sm:p-6">
+    <section className="bg-white border border-[#D8DDE6] rounded-xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono-code text-stone-600">
+          <div className="inline-flex items-center gap-1.5 text-xs font-mono-code text-[#556070]">
             <SlidersHorizontal className="w-3.5 h-3.5" />
             Box Control Plane · /SmallPrint/my-red-lines.md
           </div>
-          <h2 className="text-xl font-semibold text-stone-900 mt-1">Personal Red Lines</h2>
-          <p className="text-sm text-stone-600 mt-0.5">
+          <h2 className="font-serif-display text-2xl font-medium text-[#12161F] mt-1 tracking-[-0.02em]">Personal Red Lines</h2>
+          <p className="text-sm text-[#556070] mt-0.5">
             Edit your priorities in Markdown. Small Print reads this file from Box on every run and escalates matching clauses.
           </p>
         </div>
@@ -47,9 +47,9 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
           type="button"
           onClick={handleSave}
           disabled={saving}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-medium bg-stone-900 text-white hover:bg-stone-800 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#12161F] text-white hover:bg-[#1e2433] disabled:opacity-50 cursor-pointer"
         >
-          {saved ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Save className="w-3.5 h-3.5" />}
+          {saved ? <Check className="w-3.5 h-3.5 text-[#8FD3B6]" /> : <Save className="w-3.5 h-3.5" />}
           {saved ? "Saved to Box" : saving ? "Saving…" : "Save to Box"}
         </button>
       </div>
@@ -58,7 +58,7 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
         value={markdown}
         onChange={(e) => setMarkdown(e.target.value)}
         rows={11}
-        className="mt-4 w-full rounded-xl border border-stone-300 bg-[#FAF8F4] p-4 font-mono-code text-xs leading-relaxed text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-900"
+        className="mt-4 w-full rounded-lg border border-[#D8DDE6] bg-[#FAFBFD] p-4 font-mono-code text-xs leading-relaxed text-[#12161F] focus:outline-none"
       />
     </section>
   );

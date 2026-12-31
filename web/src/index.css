@@ -2,18 +2,29 @@
 
 @layer base {
   body {
-    font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f7f8fa;
+    color: #12161f;
   }
-  .font-serif-display {
-    font-family: "Instrument Serif", Georgia, serif;
-  }
-  .font-mono-code {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  }
-}
 
-.receipt-edge {
-  background-image: radial-gradient(circle at 8px 0, transparent 5px, #ffffff 5.5px);
-  background-size: 16px 8px;
-  background-repeat: repeat-x;
+  .font-serif-display {
+    font-family: "Newsreader", Georgia, serif;
+    font-optical-sizing: auto;
+  }
+
+  .font-mono-code {
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+  }
 }
