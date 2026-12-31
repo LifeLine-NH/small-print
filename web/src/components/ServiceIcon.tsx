@@ -28,7 +28,7 @@ const SERVICE_STYLES: Record<string, { bg: string; fg: string; glyph: React.Reac
     )
   },
   discord: {
-    bg: "bg-[#EEF2FF] border-[#C7D2FE]",
+    bg: "bg-[#F1F2F4] border-[#C9CCD2]",
     fg: "text-[#4338CA]",
     glyph: (
       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
@@ -87,8 +87,8 @@ const SERVICE_STYLES: Record<string, { bg: string; fg: string; glyph: React.Reac
     )
   },
   linear: {
-    bg: "bg-[#EEF2FF] border-[#C7D2FE]",
-    fg: "text-[#3730A3]",
+    bg: "bg-[#F1F2F4] border-[#C9CCD2]",
+    fg: "text-[#17181C]",
     glyph: (
       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
         <circle cx="12" cy="12" r="8" />

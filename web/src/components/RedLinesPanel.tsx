@@ -175,7 +175,7 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
         {/* Header + Save action */}
         <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b border-[#ECEAE4]">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#3730A3]">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#17181C]">
               <SlidersHorizontal className="w-3.5 h-3.5" />
               Box Control Plane · /SmallPrint/my-red-lines.md
             </div>
@@ -192,7 +192,7 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
               <span className="text-xs font-medium text-[#B45309]">Unsaved changes</span>
             )}
             {saveState === "saved" && (
-              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#15803D]">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1D55B8]">
                 <Check className="w-3.5 h-3.5" /> Saved to Box
               </span>
             )}
@@ -200,7 +200,7 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-[#3730A3] text-white hover:bg-[#312E81] disabled:opacity-50 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-[#17181C] text-white hover:bg-[#2E3036] disabled:opacity-50 transition cursor-pointer"
             >
               <Save className="w-4 h-4" />
               {saving ? "Saving…" : "Save Priorities"}
@@ -209,8 +209,8 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
         </div>
 
         {/* How priorities affect reviews */}
-        <div className="rounded-xl bg-[#EEF2FF]/60 border border-[#C7D2FE] px-4 py-3 text-xs text-[#1E1B4B] flex items-start gap-2.5">
-          <Info className="w-4 h-4 text-[#3730A3] shrink-0 mt-0.5" />
+        <div className="rounded-xl bg-[#F1F2F4]/60 border border-[#C9CCD2] px-4 py-3 text-xs text-[#1E1B4B] flex items-start gap-2.5">
+          <Info className="w-4 h-4 text-[#17181C] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
             <strong>How priorities work:</strong> Topics marked <strong>Critical</strong> and custom keywords automatically escalate matching unnegated clause additions to <strong>Worse for you</strong> with a Red Line alert. Topics marked <strong>Ignore</strong> are excluded from scoring.
           </p>
@@ -236,7 +236,7 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
               setPersona(e.target.value);
               syncFromVisual(e.target.value, critical, ignore, keywords);
             }}
-            className="w-full rounded-xl border border-[#D8D5CD] bg-[#FAF9F6] px-3.5 py-2.5 text-sm text-[#141519] focus:bg-white focus:border-[#3730A3]"
+            className="w-full rounded-xl border border-[#D8D5CD] bg-[#EEF0F3] px-3.5 py-2.5 text-sm text-[#141519] focus:bg-white focus:border-[#17181C]"
           />
         </div>
 
@@ -261,7 +261,7 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
                     <div className="text-sm font-semibold text-[#141519]">{topic.label}</div>
                     <div className="text-xs text-[#5C5F66]">{topic.desc}</div>
                   </div>
-                  <div className="inline-flex rounded-lg border border-[#E5E3DD] bg-[#FAF9F6] p-0.5 text-xs font-medium">
+                  <div className="inline-flex rounded-lg border border-[#E5E3DD] bg-[#EEF0F3] p-0.5 text-xs font-medium">
                     {(
                       [
                         ["critical", "Critical"],
@@ -276,10 +276,10 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
                         className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
                           current === state
                             ? state === "critical"
-                              ? "bg-[#B91C1C] text-white"
+                              ? "bg-[#C62E24] text-white"
                               : state === "ignore"
                                 ? "bg-[#5C5F66] text-white"
-                                : "bg-[#3730A3] text-white"
+                                : "bg-[#17181C] text-white"
                             : "text-[#5C5F66] hover:text-[#141519]"
                         }`}
                       >
@@ -302,14 +302,14 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
             {keywords.map((kw) => (
               <span
                 key={kw}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#EEF2FF] text-[#3730A3] border border-[#C7D2FE]"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-[#F1F2F4] text-[#17181C] border border-[#C9CCD2]"
               >
                 {kw}
                 <button
                   type="button"
                   onClick={() => removeKeyword(kw)}
                   aria-label={`Remove keyword ${kw}`}
-                  className="hover:text-[#B91C1C] cursor-pointer"
+                  className="hover:text-[#C62E24] cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -328,12 +328,12 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
                 }
               }}
               placeholder="Add phrase (e.g. biometric data)…"
-              className="flex-1 rounded-lg border border-[#D8D5CD] bg-[#FAF9F6] px-3 py-2 text-xs text-[#141519] focus:bg-white focus:border-[#3730A3]"
+              className="flex-1 rounded-lg border border-[#D8D5CD] bg-[#EEF0F3] px-3 py-2 text-xs text-[#141519] focus:bg-white focus:border-[#17181C]"
             />
             <button
               type="button"
               onClick={addKeyword}
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border border-[#D8D5CD] bg-white text-[#141519] hover:bg-[#FAF9F6] cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-medium border border-[#D8D5CD] bg-white text-[#141519] hover:bg-[#EEF0F3] cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add
             </button>
@@ -356,7 +356,7 @@ export const RedLinesPanel: React.FC<RedLinesPanelProps> = ({ initialMarkdown, o
               value={rawMarkdown}
               onChange={(e) => handleRawMarkdownChange(e.target.value)}
               rows={11}
-              className="mt-3 w-full rounded-xl border border-[#D8D5CD] bg-[#FAF9F6] p-4 font-mono-code text-xs leading-relaxed text-[#141519] focus:bg-white focus:border-[#3730A3]"
+              className="mt-3 w-full rounded-xl border border-[#D8D5CD] bg-[#EEF0F3] p-4 font-mono-code text-xs leading-relaxed text-[#141519] focus:bg-white focus:border-[#17181C]"
             />
           )}
         </div>

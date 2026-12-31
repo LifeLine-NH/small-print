@@ -19,11 +19,11 @@ export const WordDiff: React.FC<WordDiffProps> = ({ removed, added }) => {
   const parts = diffWords(oldText, newText);
 
   return (
-    <div className="rounded-xl border border-[#E5E3DD] bg-[#FAF9F6] overflow-hidden divide-y divide-[#ECEAE4] text-[13px] leading-[1.65]">
+    <div className="rounded-xl border border-[#E5E3DD] bg-[#EEF0F3] overflow-hidden divide-y divide-[#ECEAE4] text-[13px] leading-[1.65]">
       {oldText && (
         <div className="bg-[#FEF2F2]/75 px-4 py-3 text-[#7F1D1D] break-words">
           <div className="flex items-start gap-2.5">
-            <span className="font-mono-code text-xs font-semibold text-[#B91C1C] select-none mt-0.5 shrink-0">
+            <span className="font-mono-code text-xs font-semibold text-[#C62E24] select-none mt-0.5 shrink-0">
               −
             </span>
             <div className="font-mono-code text-[12.5px] whitespace-pre-wrap">
@@ -33,7 +33,7 @@ export const WordDiff: React.FC<WordDiffProps> = ({ removed, added }) => {
                   return (
                     <mark
                       key={idx}
-                      className="bg-[#FECACA] text-[#7F1D1D] rounded px-0.5 line-through decoration-[#B91C1C]/70"
+                      className="bg-[#FECACA] text-[#7F1D1D] rounded px-0.5 line-through decoration-[#C62E24]/70"
                     >
                       {part.value}
                     </mark>
@@ -51,9 +51,9 @@ export const WordDiff: React.FC<WordDiffProps> = ({ removed, added }) => {
       )}
 
       {newText && (
-        <div className="bg-[#F0FDF4]/80 px-4 py-3 text-[#14532D] break-words">
+        <div className="bg-[#EFF4FC]/80 px-4 py-3 text-[#173F86] break-words">
           <div className="flex items-start gap-2.5">
-            <span className="font-mono-code text-xs font-semibold text-[#15803D] select-none mt-0.5 shrink-0">
+            <span className="font-mono-code text-xs font-semibold text-[#1D55B8] select-none mt-0.5 shrink-0">
               +
             </span>
             <div className="font-mono-code text-[12.5px] whitespace-pre-wrap">
@@ -63,14 +63,14 @@ export const WordDiff: React.FC<WordDiffProps> = ({ removed, added }) => {
                   return (
                     <mark
                       key={idx}
-                      className="bg-[#BBF7D0] text-[#14532D] font-medium rounded px-0.5"
+                      className="bg-[#C3D4F0] text-[#173F86] font-medium rounded px-0.5"
                     >
                       {part.value}
                     </mark>
                   );
                 }
                 return (
-                  <span key={idx} className="text-[#14532D]/80">
+                  <span key={idx} className="text-[#173F86]/80">
                     {part.value}
                   </span>
                 );

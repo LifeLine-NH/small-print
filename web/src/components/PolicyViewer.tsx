@@ -23,16 +23,16 @@ interface PolicyViewerProps {
 
 const STATUS_META = {
   worse: {
-    badge: "bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]",
-    dot: "bg-[#DC2626]",
+    badge: "bg-[#FEF2F2] text-[#C62E24] border-[#FECACA]",
+    dot: "bg-[#C62E24]",
     label: "Worse for you",
     reasonBg: "bg-[#FEF2F2]/60 border-[#FECACA] text-[#7F1D1D]"
   },
   better: {
-    badge: "bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]",
-    dot: "bg-[#16A34A]",
+    badge: "bg-[#EFF4FC] text-[#1D55B8] border-[#C3D4F0]",
+    dot: "bg-[#1D55B8]",
     label: "Better for you",
-    reasonBg: "bg-[#F0FDF4]/60 border-[#BBF7D0] text-[#14532D]"
+    reasonBg: "bg-[#EFF4FC]/60 border-[#C3D4F0] text-[#173F86]"
   },
   minor: {
     badge: "bg-[#F4F4F5] text-[#52525B] border-[#E4E4E7]",
@@ -59,7 +59,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
 
   if (!change) {
     return (
-      <section className="bg-white border border-[#E5E3DD] rounded-2xl shadow-[0_1px_2px_rgba(17,19,24,0.04)] p-10 text-center space-y-3">
+      <section className="bg-white border border-transparent rounded-md shadow-[0_1px_0_#D9DCE1] p-10 text-center space-y-3">
         <div className="font-serif-display text-2xl text-[#141519]">No policy change selected</div>
         <p className="text-sm text-[#5C5F66] max-w-md mx-auto">
           Small Print never displays synthetic placeholder changes. Sync real Open Terms Archive commits to inspect exact word-level diffs.
@@ -68,7 +68,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
           type="button"
           onClick={onSync}
           disabled={syncing}
-          className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium bg-[#3730A3] text-white hover:bg-[#312E81] disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium bg-[#17181C] text-white hover:bg-[#2E3036] disabled:opacity-50 cursor-pointer"
         >
           {syncing ? "Syncing Open Terms Archive…" : "Sync Real Policy History"}
         </button>
@@ -79,7 +79,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
   const meta = STATUS_META[change.grade.grade] ?? STATUS_META.needs_review;
 
   return (
-    <article className="bg-white border border-[#E5E3DD] rounded-2xl shadow-[0_1px_2px_rgba(17,19,24,0.04)] overflow-hidden">
+    <article className="bg-white border border-transparent rounded-md shadow-[0_1px_0_#D9DCE1] overflow-hidden">
       {/* Header */}
       <div className="px-6 py-5 border-b border-[#ECEAE4] flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3.5">
@@ -102,7 +102,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           {change.grade.redLineTriggered && (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#B91C1C] text-white">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-full bg-[#C62E24] text-white">
               <AlertTriangle className="w-3.5 h-3.5" />
               Crosses your red line
             </span>
@@ -110,7 +110,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
           {change.grade.source === "model_verified" && (
             <span
               title="The verdict came from the model, and the quote it gave was found word for word in this change."
-              className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-white text-[#3730A3] border border-[#C7D2FE]"
+              className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-white text-[#17181C] border border-[#C9CCD2]"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               Quote checked
@@ -126,7 +126,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
             <button
               type="button"
               onClick={() => onOpenOptOut(change)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#3730A3] text-white hover:bg-[#312E81] transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#17181C] text-white hover:bg-[#2E3036] transition cursor-pointer"
             >
               <Mail className="w-3.5 h-3.5" />
               {change.optOut.deadlineDate ? `Opt-Out (${change.optOut.windowDays}d)` : "Opt-Out Draft"}
@@ -211,7 +211,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
             className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[#F5F4F0]/70 transition cursor-pointer"
           >
             <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#141519]">
-              <ShieldCheck className="w-4 h-4 text-[#3730A3]" />
+              <ShieldCheck className="w-4 h-4 text-[#17181C]" />
               Evidence &amp; Verification
               <span className="font-normal text-[#5C5F66]">
                 (commit links, SHA-256 checksums, Box storage)
@@ -230,7 +230,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
                     href={change.oldCommitUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[#3730A3] hover:underline font-medium"
+                    className="inline-flex items-center gap-1 text-[#17181C] hover:underline font-medium"
                   >
                     Previous commit ({change.previousDate}) <ArrowUpRight className="w-3.5 h-3.5" />
                   </a>
@@ -240,7 +240,7 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
                     href={change.newCommitUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[#3730A3] hover:underline font-medium"
+                    className="inline-flex items-center gap-1 text-[#17181C] hover:underline font-medium"
                   >
                     Current commit ({change.effectiveDate}) <ArrowUpRight className="w-3.5 h-3.5" />
                   </a>
@@ -276,9 +276,9 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
                   <button
                     type="button"
                     onClick={() => onVerify(change)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-sans text-xs font-medium border border-[#D8D5CD] bg-[#FAF9F6] text-[#141519] hover:bg-[#F0EEE9] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-sans text-xs font-medium border border-[#D8D5CD] bg-[#EEF0F3] text-[#141519] hover:bg-[#F0EEE9] cursor-pointer"
                   >
-                    <ShieldCheck className="w-3.5 h-3.5 text-[#15803D]" />
+                    <ShieldCheck className="w-3.5 h-3.5 text-[#1D55B8]" />
                     Check SHA-256 in Browser
                   </button>
                 </div>
