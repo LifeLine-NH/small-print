@@ -7,6 +7,7 @@ import { PolicyViewer } from "./components/PolicyViewer";
 import { RedLinesPanel } from "./components/RedLinesPanel";
 import { ServiceIcon } from "./components/ServiceIcon";
 import { VerifyHashModal } from "./components/VerifyHashModal";
+import { accountLinksFor } from "./accountLinks";
 import type { ChangeRecordUI, OverviewUI } from "./types";
 
 type ViewTab = "changes" | "ask" | "redlines";
@@ -326,7 +327,16 @@ export const App: React.FC = () => {
                     </p>
                   )}
                   <div className="flex flex-wrap gap-2.5 pt-1">
-                    {featured.optOut?.detectedUrls?.[0] ? (
+                    {accountLinksFor(featured.serviceId).settings ? (
+                      <a
+                        href={accountLinksFor(featured.serviceId).settings!.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-4 py-3 rounded-lg bg-[#17181C] text-white no-underline font-semibold text-[15px] hover:bg-[#2E3036]"
+                      >
+                        {accountLinksFor(featured.serviceId).settings!.label}
+                      </a>
+                    ) : featured.optOut?.detectedUrls?.[0] ? (
                       <a
                         href={featured.optOut.detectedUrls[0]}
                         target="_blank"

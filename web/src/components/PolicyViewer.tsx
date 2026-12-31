@@ -12,6 +12,7 @@ import {
 import type { ChangeRecordUI } from "../types";
 import { ServiceIcon } from "./ServiceIcon";
 import { WordDiff } from "./WordDiff";
+import { accountLinksFor } from "../accountLinks";
 
 interface PolicyViewerProps {
   change: ChangeRecordUI | null;
@@ -122,21 +123,43 @@ export const PolicyViewer: React.FC<PolicyViewerProps> = ({
             <span className={`w-1.5 h-1.5 rounded-full ${meta.dot}`} />
             {meta.label}
           </span>
-          {change.optOut?.available && (
-            <button
-              type="button"
-              onClick={() => onOpenOptOut(change)}
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#17181C] text-white hover:bg-[#2E3036] transition cursor-pointer"
-            >
-              <Mail className="w-3.5 h-3.5" />
-              {change.optOut.deadlineDate ? `Opt-Out (${change.optOut.windowDays}d)` : "Opt-Out Draft"}
-            </button>
-          )}
         </div>
       </div>
 
       {/* Main reading body */}
       <div className="p-6 space-y-6">
+        {(() => {
+          const links = accountLinksFor(change.serviceId);
+          const btn =
+            "inline-flex items-center px-4 py-2.5 rounded-lg text-sm no-underline cursor-pointer transition";
+          return (
+            <section className="space-y-2">
+              <h3 className="text-base font-semibold text-[#17181C]">What you can do</h3>
+              <div className="flex flex-wrap gap-2">
+                {links.settings && (
+                  <a href={links.settings.url} target="_blank" rel="noreferrer" className={`${btn} bg-[#17181C] text-white font-semibold hover:bg-[#2E3036]`}>
+                    {links.settings.label}
+                  </a>
+                )}
+                {links.download && (
+                  <a href={links.download} target="_blank" rel="noreferrer" className={`${btn} border border-[#C9CCD2] bg-white text-[#17181C] hover:border-[#17181C]`}>
+                    Download your {change.serviceName} data
+                  </a>
+                )}
+                {change.optOut?.available && (
+                  <button type="button" onClick={() => onOpenOptOut(change)} className={`${btn} border border-[#C9CCD2] bg-white text-[#17181C] hover:border-[#17181C]`}>
+                    {change.optOut.deadlineDate
+                      ? `Write an opt out letter (${change.optOut.windowDays} days left)`
+                      : "Write an opt out letter"}
+                  </button>
+                )}
+                <a href={change.sourceUrl} target="_blank" rel="noreferrer" className={`${btn} text-[#3E4148] underline hover:text-[#17181C]`}>
+                  Read the full policy
+                </a>
+              </div>
+            </section>
+          );
+        })()}
         {/* Short plain-English explanation */}
         <section className="space-y-1.5">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-[#5C5F66]">
