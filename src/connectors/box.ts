@@ -26,6 +26,7 @@ export interface EvidenceStore {
   listSnapshots(serviceId?: string): Promise<PolicySnapshot[]>;
   listChanges(serviceId?: string): Promise<ChangeRecord[]>;
   getLatestDigest(): Promise<DigestRecord | null>;
+  readDigestAudio(weekId: string): Promise<Buffer | null>;
   saveRunLog(entry: RunLogEntry): Promise<string>;
   getLatestRunLog(): Promise<RunLogEntry | null>;
   listRunLogs(): Promise<RunLogEntry[]>;
@@ -168,11 +169,14 @@ export class LocalFakeBoxStore implements EvidenceStore {
       `SmallPrint/digests/${digest.weekId}_digest.md`,
       digest.markdown
     );
-    this.writeFile(`SmallPrint/digests/${digest.weekId}_digest.json`, JSON.stringify({ ...digest, boxPath: markdownPath }, null, 2));
     let audioPath: string | undefined;
     if (audioBuffer) {
       audioPath = this.writeFile(`SmallPrint/digests/${digest.weekId}_briefing.mp3`, audioBuffer);
     }
+    this.writeFile(
+      `SmallPrint/digests/${digest.weekId}_digest.json`,
+      JSON.stringify({ ...digest, boxPath: markdownPath, audioBoxPath: audioPath }, null, 2)
+    );
     return { markdownPath, audioPath };
   }
 
@@ -230,6 +234,12 @@ export class LocalFakeBoxStore implements EvidenceStore {
       .sort();
     if (files.length === 0) return null;
     return JSON.parse(fs.readFileSync(path.join(dir, files[files.length - 1]), "utf8")) as DigestRecord;
+  }
+
+  async readDigestAudio(weekId: string): Promise<Buffer | null> {
+    if (!/^[\w-]+$/.test(weekId)) return null;
+    const file = this.fullPath(`SmallPrint/digests/${weekId}_briefing.mp3`);
+    return fs.existsSync(file) ? fs.readFileSync(file) : null;
   }
 
   async saveRunLog(entry: RunLogEntry): Promise<string> {
@@ -423,6 +433,10 @@ export class BoxConnectorStore implements EvidenceStore {
 
   async getLatestDigest(): Promise<DigestRecord | null> {
     return this.localCache.getLatestDigest();
+  }
+
+  async readDigestAudio(weekId: string): Promise<Buffer | null> {
+    return this.localCache.readDigestAudio(weekId);
   }
 
   async saveRunLog(entry: RunLogEntry): Promise<string> {

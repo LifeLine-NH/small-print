@@ -85,7 +85,8 @@ export function gradePolicyDiff(diff: DiffResult, redLines?: RedLinesConfig): Gr
   if (redLineTriggered && score <= 0) {
     grade = "worse";
     if (score === 0) score = -2;
-    reasons.push(`Escalated by your personal my-red-lines.md (${redLineMatches.join("; ")}).`);
+    const cares = redLineMatches.map((m) => m.replace(/^CRITICAL topic matched: /, "").replace(/^Keyword matched: /, ""));
+    reasons.push(`It touches something you said you care about: ${cares.join(", ")}.`);
   } else if (score < 0) {
     grade = "worse";
   } else if (score > 0) {

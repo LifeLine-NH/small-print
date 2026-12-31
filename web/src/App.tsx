@@ -8,6 +8,7 @@ import { RedLinesPanel } from "./components/RedLinesPanel";
 import { ServiceIcon } from "./components/ServiceIcon";
 import { VerifyHashModal } from "./components/VerifyHashModal";
 import { accountLinksFor } from "./accountLinks";
+import { DigestCard } from "./components/DigestCard";
 import type { ChangeRecordUI, OverviewUI } from "./types";
 
 type ViewTab = "changes" | "ask" | "redlines";
@@ -387,6 +388,7 @@ export const App: React.FC = () => {
                 </aside>
               </article>
             )}
+            <DigestCard refreshKey={allChanges.length} />
             <div id="markup" />
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div className="lg:col-span-4">

@@ -1,3 +1,4 @@
+import { buildAudioBriefingScript } from "../agent/digest.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -165,7 +166,25 @@ export function createApp(deps: AppDependencies): Hono {
 
   app.get("/api/digests/latest", async (c) => {
     const digest = await store.getLatestDigest();
-    return c.json({ digest });
+    if (!digest) return c.json({ digest: null });
+    const [changes, audio] = await Promise.all([store.listChanges(), store.readDigestAudio(digest.weekId)]);
+    return c.json({ digest, briefing: buildAudioBriefingScript(digest, changes), hasAudio: Boolean(audio) });
+  });
+
+  app.get("/api/digests/latest/markdown", async (c) => {
+    const digest = await store.getLatestDigest();
+    if (!digest) return c.json({ error: "No digest yet" }, 404);
+    return c.body(digest.markdown, 200, {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Content-Disposition": `attachment; filename="small-print-${digest.weekId}.md"`
+    });
+  });
+
+  app.get("/api/digests/latest/audio", async (c) => {
+    const digest = await store.getLatestDigest();
+    const audio = digest ? await store.readDigestAudio(digest.weekId) : null;
+    if (!audio) return c.json({ error: "No audio briefing yet" }, 404);
+    return c.body(new Uint8Array(audio), 200, { "Content-Type": "audio/mpeg", "Cache-Control": "no-store" });
   });
 
   app.post("/api/ask", async (c) => {
