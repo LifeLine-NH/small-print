@@ -103,6 +103,11 @@ export const App: React.FC = () => {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(body.error ?? `Sync failed (${res.status})`);
       }
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 5000));
+        const status = (await fetch("/api/run/status").then((r) => r.json())) as { inFlight: boolean };
+        if (!status.inFlight) break;
+      }
       await loadData();
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Sync failed.");

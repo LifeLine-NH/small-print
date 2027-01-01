@@ -292,16 +292,18 @@ export function createApp(deps: AppDependencies): Hono {
     }
     limiter.record();
     runInFlight = true;
-    try {
-      const body = (await c.req.json().catch(() => ({}))) as { mode?: "ota_history" | "live_watch" };
-      const summary =
-        body.mode === "live_watch"
-          ? await runNightlyWatch(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "manual_ui" })
-          : await syncRealOtaHistory(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "manual_ui" });
-      return c.json({ ok: true, summary });
-    } finally {
-      runInFlight = false;
-    }
+    const body = (await c.req.json().catch(() => ({}))) as { mode?: "ota_history" | "live_watch" };
+    const job =
+      body.mode === "live_watch"
+        ? runNightlyWatch(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "manual_ui" })
+        : syncRealOtaHistory(rootDir, store, ai, { hooks: deps.partnerHooks, triggerSource: "manual_ui" });
+    // Runs take minutes, longer than the proxy waits, so answer now and let the page poll /api/run/status.
+    job
+      .catch((err) => console.error("manual run failed", err))
+      .finally(() => {
+        runInFlight = false;
+      });
+    return c.json({ ok: true, started: true, ...limiter.status() }, 202);
   });
 
   // Serve built frontend static files when present
